@@ -80,7 +80,7 @@ Ejemplos:
 - Solo cámara que avanza: <http://127.0.0.1:8000/?cameraScroll=1>
 - Todo activado con mapa fijo: <http://127.0.0.1:8000/?cameraScroll=1&speedup=1&trains=1&water=1&seed=42>
 
-Para depurar o controlar el juego desde la consola del navegador existe `window.crossyRoad`. Expone `config`, `metadata`, `position`, `maxRow`, `gameOver`, `deathReason`, `speedMultiplier`, `queueMove(dir)` y `retry()`.
+Para depurar o controlar el juego desde la consola del navegador existe `window.crossyRoad`. Expone `config`, `metadata`, `position`, `maxRow`, `gameOver`, `deathReason`, `speedMultiplier`, `seed`, `queueMove(dir)` y `retry()`, y además `game` (la API de `core.js`), `world` (el estado completo), `state()` (el estado crudo C2) y `validActions()`.
 
 ## Apagar el servidor
 
@@ -90,4 +90,31 @@ Pulsa **Ctrl + C** en la Terminal donde lo encendiste. Para volver a jugar, ejec
 
 - `index.html`: estructura de la página.
 - `style.css`: estilos.
-- `script.js`: lógica y gráficos del juego.
+- `core.js`: lógica del juego, sin Three.js ni DOM. Se ejecuta igual en el navegador y en Node.
+- `render.js`: gráficos (Three.js), teclado y bucle de animación. Dibuja el estado de `core.js`.
+- `package.json`: solo marca la carpeta como módulo ES para que Node pueda importar `core.js`.
+
+## Juego determinista (fase 0)
+
+`script.js` se dividió en `core.js` y `render.js` para que una partida dependa solo de la configuración, la semilla y los movimientos. Así se puede entrenar con el port a Python (`sim/`) y comprobar con los tests de paridad que se comporta igual que el juego. Para ello el juego cambia ligeramente respecto al original:
+
+| Antes | Ahora | Efecto al jugar |
+|---|---|---|
+| El tiempo de cada fotograma venía del reloj real. | Paso fijo de 1/60 s. `render.js` acumula el tiempo real y ejecuta tantos pasos fijos como quepan. | Ninguno apreciable. |
+| Un salto duraba 0,2 s medidos con el reloj. | Un salto dura exactamente 12 pasos (contados con un entero). | Ninguno. |
+| Cola de movimientos ilimitada. | `core.js` admite un solo movimiento a la vez. `render.js` guarda la última tecla pulsada durante un salto y la envía al terminarlo. | Pulsar varias teclas muy rápido ya no encadena más de dos saltos. |
+| Colisiones con cajas calculadas a partir de las mallas 3D (cambiaban un poco al girar el pollo). | Cajas explícitas: jugador 15 × 15, coche 60 × 33, camión 100 × 35, tren 264 × 34 px. | Choques un poco más previsibles durante los giros. |
+| Los tiempos entre trenes usaban `Math.random` sin semilla. | Usan un segundo generador mulberry32 con semilla derivada de la del mapa. | Con `?seed=` también se repiten los trenes. |
+| Sin `?seed`, la partida no se podía repetir. | Sin `?seed` se elige una semilla al azar y se puede leer en `crossyRoad.seed`. | Ninguno. |
+
+El mapa que genera cada semilla no cambia: se consumen los mismos números aleatorios en el mismo orden (incluidos los colores y la altura de los árboles).
+
+Para usar el juego desde código (como hacen el arnés de Node y el futuro adaptador):
+
+```js
+import { createGame } from "./core.js";
+const game = createGame({ vehicleSpeedScale: 0.6 }, 42);  // configuración, semilla
+const events = game.step(1);   // 0 quieto, 1 adelante, 2 atrás, 3 izquierda, 4 derecha
+game.state();                  // estado crudo (contrato C2)
+game.validActions();           // [true, ...] máscara de acciones válidas
+```
