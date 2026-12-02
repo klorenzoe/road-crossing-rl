@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diseño Road Crossing RL</title>
+<style>
+/* VOICE  documento de trabajo de un equipo: sobrio, denso, escaneable, imprimible
+   IDEA   el propio tablero del juego: el plan es un cruce de filas, de la hierba a la meta
+   PICTURE el mapa de fases dibujado como filas del juego (hierba, carreteras, vía, río)
+   COLOUR blanco; asfalto #393d49 como banda; hierba #baf455 como campo; rosa #e0457f (la cresta) como acento
+   TYPE   serif del sistema para títulos (Iowan/Palatino/Georgia) + sans del sistema para texto
+   LAYOUT título y conclusión arriba, mapa de fases a todo el ancho, luego secciones a una columna de 70ch con tablas anchas */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#15171c);--ink:light-dark(#15171c,#e9ebef);--mute:light-dark(#555b66,#a7adb8);--rule:light-dark(#d9dce2,#343843);--soft:light-dark(#f3f5ef,#1d2027);--asph:#393d49;--asph2:#454a59;--grass:#baf455;--grass2:#99c846;--accent:light-dark(#c42f68,#ff7aa8);--blue:light-dark(#0b4f8a,#7fb6ea);--code:light-dark(#f4f5f7,#1f222a)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.58 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;line-height:1.08;letter-spacing:-.015em;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,4.6vw,50px);font-weight:700}
+h2{font-size:clamp(25px,3vw,32px);margin:0 0 14px;padding-top:6px}
+h3{font-size:20px;margin:26px 0 8px}
+p,ul,ol{margin:0 0 12px}
+li{margin-bottom:4px}
+a{color:var(--blue)}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+.text{max-width:72ch}
+header.band{background:var(--asph);color:#f2f3f5;padding-bottom:28px}
+header .lede{font-size:18px;max-width:68ch;margin-top:14px;color:#dfe2e8}
+header .meta{font-size:14px;color:#b9bec9;margin-top:12px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:0;margin-top:22px;border-top:1px solid #5b6070}
+.kpis div{padding:12px 14px 4px 0}
+.kpis b{display:block;font:700 clamp(24px,3vw,32px)/1.1 "Iowan Old Style","Palatino Linotype",Georgia,serif;color:var(--grass)}
+.kpis span{font-size:14px;color:#cfd3db}
+.mapband{background:var(--asph2);padding:0 max(5vw,16px) 28px}
+.mapband figure{margin:0 auto;max-width:1180px}
+.mapband svg{width:100%;height:auto;display:block;border-radius:6px}
+.mapband figcaption{color:#d3d7de;font-size:14px;margin-top:10px;max-width:90ch}
+nav.toc{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--rule)}
+nav.toc .row{display:flex;gap:4px 16px;overflow-x:auto;padding:10px max(5vw,16px);max-width:1260px;margin:0 auto;font-size:14px;white-space:nowrap}
+nav.toc a{text-decoration:none;color:var(--ink);padding:4px 0}
+nav.toc a:hover{color:var(--accent)}
+section{border-bottom:1px solid var(--rule)}
+section:nth-of-type(even){background:var(--soft)}
+.scroll{overflow-x:auto;margin:10px 0 18px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--rule)}
+th{font-weight:650;border-bottom:2px solid var(--ink);white-space:nowrap}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td code,li code,p code{font-size:.9em}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--code);padding:1px 4px;border-radius:3px;overflow-wrap:anywhere}
+pre{background:var(--code);padding:14px 16px;border-radius:6px;overflow-x:auto;font:13.5px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin:8px 0 18px;border-left:3px solid var(--grass2)}
+pre code{background:none;padding:0}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:18px 36px}
+.note{border-left:3px solid var(--accent);padding:6px 0 6px 14px;margin:14px 0;max-width:80ch}
+.tag{display:inline-block;font-size:13px;padding:1px 8px;border-radius:10px;background:var(--grass);color:#1d2a05;font-weight:600;white-space:nowrap}
+.tag.off{background:var(--rule);color:var(--ink)}
+.who{font-weight:650}
+.person{border-top:3px solid var(--asph2);padding-top:10px}
+.person h3{margin-top:0}
+.diagram{margin:14px 0 8px}
+.diagram svg{width:100%;height:auto;display:block;color:var(--ink)}
+.diagram figcaption{font-size:14px;color:var(--mute);margin-top:6px}
+.small{font-size:14px;color:var(--mute)}
+.timeline{list-style:none;padding:0;margin:10px 0;border-left:3px solid var(--grass2)}
+.timeline li{padding:6px 0 10px 18px;position:relative}
+.timeline li::before{content:"";position:absolute;left:-8px;top:12px;width:13px;height:13px;border-radius:50%;background:var(--bg);border:3px solid var(--grass2)}
+.timeline li.fix::before{border-color:var(--accent);background:var(--accent)}
+.timeline b{display:inline-block;min-width:11em}
+footer{padding:24px max(5vw,16px);font-size:14px;color:var(--mute)}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 5px}header .lede{font-size:16px}}
+@media print{nav.toc{display:none}section{break-inside:auto}h2,h3{break-after:avoid}table,pre,figure,.person{break-inside:avoid}body{font-size:11pt}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}section:nth-of-type(even){background:none}a{color:inherit;text-decoration:none}}
+</style>
+</head>
+<body>
+
+<header class="band">
+<div class="wrap">
+<h1>Road Crossing RL: diseño del proyecto final</h1>
+<p class="lede">Entrenamos un agente que cruza la carretera en un port headless en Python del juego, verificado con tests de paridad. Construimos la dificultad en cuatro versiones (v0→v3), comparamos PPO, MaskablePPO y DQN con 5 semillas, y lo enseñamos jugando en el navegador a través de un adaptador WebSocket. Trenes y ríos (fase 2) y el multiagente (fase 3) vienen después.</p>
+<p class="meta">Reinforcement Learning · MUCSI · curso 2026-27 · Equipo: Mauro, Xabi, Alberto y Katherine · Versión del 2 de diciembre de 2026, tras la sesión de decisiones</p>
+<div class="kpis">
+<div><b>4 × ~42 h</b><span>reparto por persona</span></div>
+<div><b>v0 → v3</b><span>dificultad incremental</span></div>
+<div><b>3 + 2</b><span>algoritmos + baselines</span></div>
+<div><b>5 semillas</b><span>por resultado reportado</span></div>
+<div><b>11 ene</b><span>entrega; defensa del 11 al 15</span></div>
+</div>
+</div>
+</header>
+
+<div class="mapband">
+<figure>
+<svg viewBox="0 0 1000 380" role="img" aria-label="Mapa de fases dibujado como filas del juego: hierba de salida (fase 0), cuatro carreteras v0 a v3 (fase 1), vía de tren y río (fase 2), meta multiagente (fase 3).">
+<defs>
+<g id="car"><rect x="-26" y="-11" width="52" height="22" rx="3"/><rect x="-12" y="-8" width="20" height="16" fill="#ffffff" opacity=".55"/></g>
+<g id="truck"><rect x="-42" y="-12" width="60" height="24" fill="#b4c6fc"/><rect x="18" y="-11" width="24" height="22" rx="2"/></g>
+<g id="tree"><rect x="-11" y="-11" width="22" height="22" fill="#7aa21d"/><rect x="-11" y="-11" width="22" height="7" fill="#9bc42e"/></g>
+<g id="hen"><rect x="-9" y="-9" width="18" height="18" fill="#ffffff"/><rect x="-2" y="-14" width="4" height="6" fill="#f0619a"/><rect x="-9" y="5" width="18" height="4" fill="#d6d6d6"/></g>
+</defs>
+<!-- filas de abajo (salida) a arriba (meta) -->
+<rect x="0" y="330" width="1000" height="50" fill="#baf455"/>
+<rect x="0" y="280" width="1000" height="50" fill="#454a59"/>
+<rect x="0" y="230" width="1000" height="50" fill="#4b5061"/>
+<rect x="0" y="180" width="1000" height="50" fill="#454a59"/>
+<rect x="0" y="130" width="1000" height="50" fill="#4b5061"/>
+<rect x="0" y="80" width="1000" height="50" fill="#7a6a58"/>
+<rect x="0" y="84" width="1000" height="3" fill="#b0b8c4"/><rect x="0" y="123" width="1000" height="3" fill="#b0b8c4"/>
+<rect x="0" y="30" width="1000" height="50" fill="#4fa4e8"/>
+<rect x="0" y="0" width="1000" height="30" fill="#99c846"/>
+<g fill="#ffffff" opacity=".18"><rect x="0" y="279" width="1000" height="2"/><rect x="0" y="229" width="1000" height="2"/><rect x="0" y="179" width="1000" height="2"/></g>
+<!-- objetos -->
+<g fill="#a52523"><use href="#car" x="560" y="305"/><use href="#car" x="860" y="305"/></g>
+<g fill="#bdb638"><use href="#car" x="640" y="255"/><use href="#truck" x="920" y="255"/></g>
+<g fill="#78b14b"><use href="#truck" x="600" y="205"/><use href="#car" x="830" y="205"/></g>
+<g fill="#a52523"><use href="#car" x="700" y="155"/><use href="#truck" x="930" y="155"/></g>
+<g fill="#d64541"><rect x="760" y="92" width="80" height="26" rx="3"/><rect x="845" y="92" width="80" height="26" rx="3" fill="#3d6fb6"/><rect x="930" y="92" width="70" height="26" rx="3" fill="#3d6fb6"/></g>
+<g fill="#8b5a2b"><rect x="560" y="44" width="120" height="22" rx="4"/><rect x="800" y="44" width="90" height="22" rx="4"/></g>
+<use href="#tree" x="930" y="355"/><use href="#tree" x="970" y="355"/><use href="#tree" x="610" y="355"/>
+<use href="#hen" x="520" y="356"/>
+<use href="#hen" x="560" y="15"/><use href="#hen" x="600" y="15"/><use href="#hen" x="640" y="15"/>
+<!-- recorrido -->
+<path d="M520 340 L520 32" stroke="#f0619a" stroke-width="3" stroke-dasharray="6 7" fill="none"/>
+<!-- etiquetas -->
+<g font-size="15" font-family="system-ui,sans-serif" font-weight="600">
+<text x="18" y="360" fill="#1d2a05">Fase 0 · port a Python + tests de paridad · todos</text>
+<text x="18" y="310" fill="#ffffff">v0 · coches al 60 %</text>
+<text x="18" y="260" fill="#ffffff">v1 · velocidad normal (baseline)</text>
+<text x="18" y="210" fill="#ffffff">v2 · + speedup por fila</text>
+<text x="18" y="160" fill="#ffffff">v3 · + cámara que avanza</text>
+<text x="18" y="110" fill="#ffffff">Fase 2 · trenes y ríos, niveles 3–5, curriculum</text>
+<text x="18" y="60" fill="#0b2340">Fase 2 · ríos con troncos</text>
+<text x="18" y="21" fill="#1d2a05">Fase 3 · carrera multiagente (masb3, IPPO)</text>
+</g>
+</svg>
+<figcaption>El plan, dibujado como el propio juego: se avanza fila a fila y no se pasa a la siguiente hasta que la actual funciona. La fase 1 (v0→v3) es el alcance comprometido; la fase 2 y la fase 3 se abordan solo cuando la anterior funciona.</figcaption>
+</figure>
+</div>
+
+<nav class="toc" aria-label="Secciones"><div class="row">
+<a href="#resumen">1 Resumen</a><a href="#trazabilidad">2 Trazabilidad</a><a href="#entorno">3 Entorno y port</a><a href="#mdp">4 MDP</a><a href="#algoritmos">5 Algoritmos</a><a href="#curriculum">6 Curriculum</a><a href="#arquitectura">7 Arquitectura</a><a href="#adaptador">8 Adaptador</a><a href="#evaluacion">9 Evaluación</a><a href="#reparto">10 Reparto</a><a href="#calendario">11 Calendario</a><a href="#riesgos">12 Riesgos</a><a href="#fase2">13 Fases 2 y 3</a><a href="#decisiones">14 Decisiones</a>
+</div></nav>
+
+<main>
+
+<section id="resumen" class="band"><div class="wrap">
+<h2>1. Resumen ejecutivo: primero un entorno fiable, después el agente</h2>
+<div class="text">
+<p><b>Qué hacemos.</b> Un proyecto de la <b>opción B</b> del enunciado (entorno propio, ya consultado con el profesorado). El punto de partida es un juego tipo Crossy Road en JavaScript y Three.js. Diseñamos sobre él un MDP en Gymnasium, entrenamos políticas en Python sin interfaz gráfica y las mostramos jugando en el juego original.</p>
+<p><b>Cómo.</b></p>
+<ul>
+<li><b>Fase 0 (todos, empieza ya).</b> Se separa la lógica del juego (<code>core.js</code>) del render, se hace determinista (paso de tiempo fijo, todo con semilla, colisiones con medidas explícitas) y se porta a Python. Tests de paridad con trazas de Node frente a pytest demuestran que el port se comporta igual que el juego.</li>
+<li><b>Fase 1.</b> Un entorno con una observación en rejilla egocéntrica, 5 acciones, recompensa de progreso y meta a 50 filas. La dificultad crece por versiones, de v0 a v3. Cada persona tiene una línea de investigación propia:
+<ul>
+<li>Mauro: DQN.</li>
+<li>Xabi: diseño del MDP.</li>
+<li>Alberto: PPO + Optuna.</li>
+<li>Katherine: MaskablePPO, la técnica no vista en clase.</li>
+</ul>
+</li>
+<li><b>Demo.</b> Un adaptador WebSocket en modo lockstep conecta la política en Python con el juego en el navegador.</li>
+</ul>
+<p><b>Cómo sabremos que funciona.</b> Todas las comparaciones usan la tasa de éxito final en 50 mapas fijos, con 5 semillas nuevas por configuración (100–104), IC 95 % por bootstrap e IQM, igual presupuesto de pasos para todos los métodos y política determinista. Es el protocolo de la U3 y de la guía de ablación. La referencia que hay que superar es una heurística escrita a mano.</p>
+<p><b>Lo que queda fuera de la fase 1.</b> El curriculum learning (se recupera en la fase 2, con los niveles 1–5), los trenes y ríos (fase 2) y el multiagente (fase 3).</p>
+</div>
+</div></section>
+
+<section id="trazabilidad" class="band"><div class="wrap">
+<h2>2. Trazabilidad: cada requisito del enunciado tiene responsable y entregable</h2>
+<p class="text">Fuente: <i>Definición proyecto asignatura RL 26-27</i>. Es la fuente de verdad: si algo de este documento la contradice, manda el enunciado.</p>
+<div class="scroll"><table>
+<thead><tr><th>Req.</th><th>Qué pide el enunciado</th><th>Cómo lo cumplimos</th><th>Responsable</th><th>Entregable</th></tr></thead>
+<tbody>
+<tr><td>R1</td><td>Grupos de 3–4 personas, con un proyecto proporcional al grupo</td><td>4 personas; fase 0 conjunta y 4 bloques equivalentes de ~42 h, cada uno con infraestructura y una línea RL propia</td><td>Todos</td><td>Sección 10</td></tr>
+<tr><td>R2</td><td>Opción B: entorno propio diseñando observación, acción, recompensas y penalizaciones</td><td><code>RoadCrossingEnv</code> sobre un port propio del juego; espacios y recompensa diseñados y justificados (sección 4). Consultado con el profesorado: encaja en la opción B</td><td>Xabi (MDP), todos (port)</td><td><code>sim/</code>, <code>envs/</code></td></tr>
+<tr><td>R3</td><td>Código fuente + scripts para preparar el entorno</td><td><code>setup.sh</code> (crea el venv, instala y verifica), <code>requirements.txt</code> con versiones fijadas, <code>Makefile</code> (<code>parity</code>, <code>train</code>, <code>eval</code>, <code>demo</code>) y README</td><td>Alberto</td><td><code>setup.sh</code>, <code>requirements.txt</code></td></tr>
+<tr><td>R4</td><td>Presentar valores con contexto y precisión adecuada</td><td><code>evaluate.py</code> imprime frases con unidades ("Tasa de éxito: 83,2 % (IC 95 %: 78,1–87,9 %) en 50 mapas"); porcentajes con 1 decimal</td><td>Mauro</td><td><code>analysis/</code></td></tr>
+<tr><td>R5</td><td>Mostrar resultados intermedios y finales que demuestren la corrección</td><td>Tests de paridad, <code>check_env</code>, tests del entorno, curvas por versión, <code>DIARIO.md</code> con cada iteración</td><td>Todos</td><td>Informe, <code>tests/</code></td></tr>
+<tr><td>R6</td><td>Importar e instalar todas las librerías</td><td>Dependencias fijadas en <code>requirements.txt</code>; <code>setup.sh</code> comprueba los imports con un smoke test</td><td>Alberto</td><td><code>setup.sh</code></td></tr>
+<tr><td>R7</td><td>Evaluación por código entregado + defensa (40 % de la nota)</td><td>Demo en vivo con el adaptador; el código se ejecuta desde cero con <code>setup.sh</code></td><td>Katherine (demo), todos</td><td>Demo + presentación</td></tr>
+<tr><td>R8a</td><td>Técnicas no vistas en clase (≤20 %)</td><td>MaskablePPO (enmascaramiento de acciones, sb3-contrib), comparado con PPO usando 5 semillas</td><td>Katherine</td><td>Capítulo MaskablePPO</td></tr>
+<tr><td>R8b</td><td>Complejidad técnica (≤30 %)</td><td>Port con paridad verificada, simulador headless, adaptador en lockstep, 3 algoritmos, Optuna, protocolo con varias semillas</td><td>Todos</td><td>Repositorio</td></tr>
+<tr><td>R8c</td><td>Documentación: reflexiones, resultados parciales, problemas (≤10 %)</td><td><code>DIARIO.md</code> (hipótesis antes de lanzar, resultado e interpretación) y un capítulo por línea RL</td><td>Todos; Katherine monta el documento</td><td>Informe final</td></tr>
+<tr><td>R9</td><td>Alineado con las sesiones de teoría y los ejemplos de clase</td><td>Cada decisión cita su presentación (sección 5)</td><td>Todos</td><td>Este documento</td></tr>
+<tr><td>R10</td><td>Entrega el 11 de enero de 2027</td><td>Congelación del código y matriz final antes de esa fecha</td><td>Todos</td><td>Entrega</td></tr>
+<tr><td>R11</td><td>Presentación del 11 al 15 de enero de 2027</td><td>Demo + resultados + reflexiones</td><td>Todos</td><td>Defensa</td></tr>
+</tbody></table></div>
+<div class="note"><b>Discrepancias señaladas.</b> (1) Los porcentajes de los criterios de R8 suman 60 %, no 100 %; el enunciado aclara que "se puede alcanzar la máxima puntuación sin aplicar todos". (2) El prompt de diseño pedía curriculum learning con un experimento comparativo; el enunciado no lo exige, y el equipo decidió dejarlo fuera de la fase 1 (decisión D2). (3) La opción B cita librerías como MuJoCo, Unity o PyBullet, que no usamos; está consultado y aceptado.</div>
+</div></section>
+
+<section id="entorno" class="band"><div class="wrap">
+<h2>3. El juego actual no es reproducible: lo hacemos determinista y lo portamos</h2>
+<h3>Qué hay hoy en <code>environment_example/</code></h3>
+<div class="grid2">
+<div>
+<ul>
+<li><b>Tecnología:</b> JavaScript (módulo ES) + Three.js desde CDN; un único <code>script.js</code> de 1.449 líneas con lógica y render mezclados.</li>
+<li><b>Bucle:</b> <code>animate()</code> en cada fotograma, con <code>delta</code> del reloj de pared, limitado a 0,1 s. Mueve vehículos, trenes y jugador, arrastra troncos, mueve la cámara, comprueba colisiones y limpia filas.</li>
+<li><b>Tablero:</b> 17 casillas de ancho (−8 a 8), de 42 px. Filas infinitas generadas de 20 en 20; tipo de fila equiprobable entre coche, camión y bosque (más río y tren si se activan).</li>
+<li><b>Vehículos:</b> 3 coches o 2 camiones por fila, a 125, 156 o 188 px/s. Reaparecen en el otro extremo al salir del rango ±420 px.</li>
+</ul>
+</div>
+<div>
+<ul>
+<li><b>Jugador:</b> cola de movimientos con 4 direcciones; cada salto dura 0,2 s. Los movimientos contra un árbol, un borde o la fila −1 se ignoran.</li>
+<li><b>Colisión:</b> intersección de cajas <code>Box3</code> de las mallas 3D; durante un salto se comprueban la fila actual y la de destino.</li>
+<li><b>Puntuación:</b> la fila máxima alcanzada. Muerte por coche, camión, cámara, tren, agua o borde.</li>
+<li><b>Dificultad:</b> <code>DEFAULT_CONFIG</code>, parámetros de URL y <code>?difficulty=1..5</code>. Hay ganchos de control en <code>window.crossyRoad</code>.</li>
+</ul>
+</div>
+</div>
+<div class="note"><b>Por qué no sirve tal cual para entrenar.</b> (1) El tiempo depende del reloj de pared: dos partidas con la misma semilla no son iguales. (2) Los temporizadores de los trenes usan <code>Math.random</code> sin semilla. (3) Las colisiones dependen de la geometría 3D. (4) Renderizar con Three.js limita la simulación a unos 60 pasos por segundo.</div>
+
+<h3>Plan de la fase 0 (responsable: todos)</h3>
+<p class="text">Empieza ya y no tiene fecha límite; termina cuando la paridad pasa. El primer día se fijan juntos los contratos C1 (API del simulador), C2 (estado crudo) y C6 (traza). Después las cuatro subtareas avanzan en paralelo.</p>
+<div class="scroll"><table>
+<thead><tr><th>Subtarea</th><th>Contenido</th><th>Terminado cuando…</th></tr></thead>
+<tbody>
+<tr><td>F0.1 Refactor JS</td><td>Partir <code>script.js</code> en <code>core.js</code> y <code>render.js</code>. <code>core.js</code> es lógica pura, sin Three.js:<ul><li><code>dt</code> fijo de 1/60 s</li><li>un solo movimiento a la vez (sin cola)</li><li>hitboxes AABB explícitas</li><li>todo el azar con semilla, incluidos los trenes con un segundo generador</li></ul><code>render.js</code> dibuja el estado de <code>core.js</code> y acumula el tiempo real en pasos fijos, para que el juego humano se siga sintiendo igual.</td><td>El juego funciona en el navegador con todos los parámetros de URL; dos partidas con la misma semilla y las mismas acciones son idénticas.</td></tr>
+<tr><td>F0.2 Port a Python</td><td><code>sim/</code>: generación de filas, movimiento de vehículos con su reaparición, salto del jugador en 12 subpasos, colisión AABB con la fila actual y la de destino, <code>speedup</code> y cámara. mulberry32 reproducido bit a bit (<code>&amp; 0xFFFFFFFF</code>, equivalente de <code>Math.imul</code>). Preparado para añadir tipos de fila (tren, río).</td><td>Pasa los tests de paridad y supera 5.000 pasos/s por proceso (medido con un benchmark incluido).</td></tr>
+<tr><td>F0.3 Arnés de Node</td><td><code>tools/node_trace.mjs</code>: ejecuta <code>core.js</code> con (configuración, semilla, secuencia de acciones) y escribe una traza JSONL (C6). Genera la batería de casos.</td><td>Produce las trazas de referencia guardadas en <code>tests/parity/traces/</code>.</td></tr>
+<tr><td>F0.4 Tests de paridad</td><td><code>tests/parity/</code> en pytest + <code>make parity</code>.</td><td>Verde en toda la batería; las diferencias conocidas, si quedan, están documentadas.</td></tr>
+</tbody></table></div>
+
+<h3>Batería de paridad</h3>
+<ol class="text">
+<li><b>Determinismo del JS:</b> misma semilla y mismas acciones dos veces → trazas idénticas.</li>
+<li><b>Generación del mapa:</b> 100 semillas × 200 filas → mismos tipos de fila, direcciones, velocidades y posiciones de árboles y vehículos (comparación exacta).</li>
+<li><b>Trayectorias:</b> 50 semillas × 300 acciones aleatorias en v0–v3. Por paso se compara fila, casilla, fila máxima, muerte y causa (exacto) y posiciones de vehículos y cámara (tolerancia 1e-6). Ambos lenguajes usan dobles IEEE-754: con el mismo orden de operaciones debería salir exacto.</li>
+<li><b>Casos límite dirigidos:</b> atropello en la fila de destino durante el salto, roce lateral con un camión, reaparición de un vehículo justo sobre el jugador, movimiento contra árbol y borde, muerte por cámara justo en el límite, multiplicador de <code>speedup</code> en su tope.</li>
+<li><b>De punta a punta (con el adaptador):</b> una partida dirigida por el servidor WebSocket debe reproducir la traza del simulador de Python (sección 8).</li>
+</ol>
+<p class="small text">Hitboxes de partida, derivadas de las geometrías actuales y a verificar en la fase 0: coche 60 × 33 px (cuerpo y ruedas), camión 100 × 35 px (carga + cabina), jugador 15 × 15 px. Estos cambios (dt fijo, sin cola, hitboxes explícitas) también modifican ligeramente el juego original; se documentan en el README.</p>
+</div></section>
+
+<section id="mdp" class="band"><div class="wrap">
+<h2>4. Diseño del MDP: el agente ve el tráfico con su velocidad y decide cada 0,2 s</h2>
+<div class="grid2">
+<div>
+<h3>Paso de tiempo</h3>
+<p>Un macro-paso de 0,2 s, que es la duración de un salto. Por dentro se simula con 12 subpasos de 1/60 s, comprobando colisiones en cada uno. El agente decide solo cuando está parado, así que su posición siempre es una casilla entera. Si el agente no consigue cronometrar bien el cruce, la acción "quieto" se puede bajar a 0,1 s con un solo cambio de configuración.</p>
+<h3>Acciones: <code>Discrete(5)</code></h3>
+<p><code>0</code> quieto · <code>1</code> adelante · <code>2</code> atrás · <code>3</code> izquierda · <code>4</code> derecha. Un movimiento inválido (árbol, borde o fila −1) equivale a "quieto", como en el juego. La máscara de acciones válidas se devuelve en <code>info["action_mask"]</code> y en <code>env.action_masks()</code>, que es lo que usa MaskablePPO.</p>
+<h3>Fin de episodio</h3>
+<ul>
+<li><code>terminated</code> por muerte (coche, camión o cámara).</li>
+<li><code>terminated</code> con éxito al alcanzar <code>target_row</code> = 50.</li>
+<li><code>truncated</code> a los <code>max_steps</code> = 300 (60 s de juego, unas 6 veces el camino mínimo); se ajusta en v0 viendo el tiempo de la heurística.</li>
+</ul>
+<p>El corte por falta de progreso se descartó: depende de un contador que el agente no ve, lo que rompe la propiedad de Markov (U1, errores comunes).</p>
+</div>
+<div>
+<h3>Observación: rejilla egocéntrica</h3>
+<p><code>Box(-1, 1, shape=(361,), float32)</code>. Contiene:</p>
+<ul>
+<li><b>Rejilla de 7 filas × 17 columnas × 3 canales</b> (357 valores). Filas: de r−1 a r+5. Columnas: de x−8 a x+8, así siempre se ve el ancho completo del tablero.</li>
+<li><b>Canal 0, bloqueado:</b> 1 si hay un árbol, la casilla está fuera del tablero o es una fila inaccesible.</li>
+<li><b>Canal 1, ocupación por vehículo:</b> fracción de la casilla cubierta por una hitbox, de 0 a 1. Conserva la precisión sub-casilla.</li>
+<li><b>Canal 2, velocidad de la fila:</b> velocidad efectiva con signo (base × escala × multiplicador) dividida entre 500 px/s; 0 en el bosque.</li>
+<li><b>4 extras:</b> margen hasta la zona mortal de la cámara (1 si está desactivada), multiplicador de <code>speedup</code> normalizado, fracción de pasos restantes y columna absoluta del jugador normalizada.</li>
+</ul>
+<p>Con la velocidad incluida, el estado es de Markov para los vehículos (U1). La observación describe el estado y no recomienda acciones (regla del Snake, U3 semana 2). La fase 2 añade canales para trenes (fase del semáforo, tiempo hasta el paso) y troncos.</p>
+</div>
+</div>
+
+<h3>Recompensa (todos los pesos configurables)</h3>
+<div class="scroll"><table>
+<thead><tr><th>Evento</th><th class="n">Valor</th><th>Por qué</th></tr></thead>
+<tbody>
+<tr><td>Superar la fila máxima del episodio</td><td class="n">+0,1</td><td>Densa: da gradiente desde el principio (U2, recompensas densas frente a escasas). Retroceder y volver a avanzar no puntúa, así que no se puede "farmear".</td></tr>
+<tr><td>Llegar a <code>target_row</code></td><td class="n">+1</td><td>Es el objetivo real; el retorno máximo es 6.</td></tr>
+<tr><td>Morir</td><td class="n">−1</td><td>Equivale a perder 10 filas de progreso. Morir en la fila 40 (+3) sigue siendo mejor que quedarse parado (0).</td></tr>
+<tr><td>Cada paso</td><td class="n">0</td><td>La prisa ya la imponen γ = 0,99 y el límite de 300 pasos. Se puede activar con <code>reward.step</code> (U2, ejemplo del robot en la habitación).</td></tr>
+</tbody></table></div>
+<div class="note"><b>Riesgos del reward shaping y cómo se vigilan.</b> (1) <i>Quedarse parado por miedo</i> si la penalización por muerte pesa demasiado: se detecta con la tasa de éxito y la fila máxima. (2) <i>El retorno sube pero las filas no</i> (la "trampa" del Snake, U3): ningún algoritmo se compara por retorno, solo por tasa de éxito y fila máxima. (3) <i>Efecto cobra</i> (U3, HER): por eso se descartó el shaping por proximidad al peligro. La ablación de Xabi (recompensa escasa frente a la de progreso) mide cuánto aporta el shaping.</div>
+
+<h3>Versiones de nivel (fase 1)</h3>
+<div class="scroll"><table>
+<thead><tr><th>Versión</th><th class="n"><code>vehicleSpeedScale</code></th><th><code>speedup</code></th><th><code>cameraScroll</code></th><th>Qué pone a prueba</th></tr></thead>
+<tbody>
+<tr><td>v0</td><td class="n">0,6</td><td>no</td><td>no</td><td>Que el pipeline aprende algo (equivale al nivel "muy fácil")</td></tr>
+<tr><td>v1</td><td class="n">1,0</td><td>no</td><td>no</td><td>El juego base: cronometrar el cruce de los coches rápidos</td></tr>
+<tr><td>v2</td><td class="n">1,0</td><td>+2 %/fila, máx. ×2</td><td>no</td><td>Un entorno no estacionario dentro del episodio (el multiplicador está en la observación)</td></tr>
+<tr><td>v3</td><td class="n">1,0</td><td>+2 %/fila, máx. ×2</td><td>0,6 filas/s, 2 s de gracia, muerte a 5 filas</td><td>Presión de tiempo: no se puede esperar indefinidamente</td></tr>
+</tbody></table></div>
+<p class="text">No se pasa a la versión siguiente hasta que PPO supera claramente a la heurística en la actual, o se documenta por qué no lo hace. En entrenamiento, cada episodio usa una semilla de mapa aleatoria (domain randomization, U2). Los 50 mapas de evaluación usan semillas que no se usan nunca en entrenamiento.</p>
+</div></section>
+
+<section id="algoritmos" class="band"><div class="wrap">
+<h2>5. Algoritmos: PPO como referencia, DQN como contraste y MaskablePPO como técnica nueva</h2>
+<p class="text">Con acciones discretas, observación vectorial y simulación barata, el mapa "¿qué algoritmo elegir?" de la U3 apunta a PPO, A2C o DQN. DDPG, TD3 y SAC son para acciones continuas, y HER es para tareas de alcanzar un objetivo, no de maximizar progreso.</p>
+<div class="scroll"><table>
+<thead><tr><th>Método</th><th>Papel</th><th>Clase</th><th>Hiperparámetros iniciales</th><th>Responsable</th></tr></thead>
+<tbody>
+<tr><td>Aleatoria</td><td>Suelo</td><td>U1 (agente aleatorio)</td><td>—</td><td>Xabi</td></tr>
+<tr><td>Heurística</td><td>Referencia que hay que superar</td><td>—</td><td>Avanza si la casilla de delante seguirá libre durante el salto (predice las filas actual y de destino a +0,2 s y +0,4 s). Si no, espera; si su casilla va a ser alcanzada, se aparta. Si hay un árbol delante, va hacia el hueco más cercano.</td><td>Xabi</td></tr>
+<tr><td>PPO (SB3)</td><td>Principal</td><td>U3 semana 3, Lab 3.4</td><td><code>n_envs</code>=8, <code>n_steps</code>=256/entorno, <code>batch_size</code>=256, <code>n_epochs</code>=10, lr=3e-4, γ=0,99, λ=0,95, <code>clip_range</code>=0,2, <code>ent_coef</code>=0,01, red [256, 256]</td><td>Alberto</td></tr>
+<tr><td>PPO ajustado</td><td>Mejor configuración</td><td>Lab 2.10, Lab 3.7</td><td>Optuna, 20 trials × 5 tramos de 100k pasos en v3, con <code>MedianPruner</code> y semillas 0–1. Espacio: lr [1e-5, 1e-3] log, <code>n_steps</code> {128, 256, 512}, γ [0,97, 0,999], <code>ent_coef</code> [1e-8, 1e-2] log, <code>n_epochs</code> {5, 10, 20}</td><td>Alberto</td></tr>
+<tr><td>DQN (SB3)</td><td>Contraste off-policy</td><td>U3 semana 1, Labs 3.1–3.2</td><td>lr=1e-4, <code>buffer_size</code>=100k, <code>learning_starts</code>=10k, <code>batch_size</code>=128, <code>train_freq</code>=4, <code>target_update_interval</code>=1.000, <code>exploration_fraction</code>=0,2, ε final=0,05, red [256, 256]</td><td>Mauro</td></tr>
+<tr><td>MaskablePPO (sb3-contrib)</td><td>Técnica no vista en clase</td><td>Nueva; se apoya en PPO</td><td>Los mismos que PPO (primero los de rl_zoo3 y después los ajustados por Alberto); la máscara sale de <code>env.action_masks()</code></td><td>Katherine</td></tr>
+</tbody></table></div>
+<p class="small text">DQN no admite máscara: para él, una acción inválida sigue equivaliendo a "quieto". La comparación es justa porque el entorno es el mismo para todos. La observación ya está en [−1, 1], así que VecNormalize (U3) queda como opción, no por defecto.</p>
+
+<h3>Inventario de lo visto en clase y dónde se usa</h3>
+<div class="scroll"><table>
+<thead><tr><th>Concepto</th><th>Presentación</th><th>Uso en el proyecto</th></tr></thead>
+<tbody>
+<tr><td>MDP, estado frente a observación, propiedad de Markov</td><td>Unidad 1 (MDP)</td><td>Velocidad y cámara en la observación</td></tr>
+<tr><td><code>terminated</code> frente a <code>truncated</code>; API de Gymnasium; "primero valida el entorno"</td><td>Unidad 1</td><td>Fin de episodio; fase 0 y tests del entorno</td></tr>
+<tr><td>Recompensas densas y escasas; coste por paso; γ</td><td>U2 Métodos básicos</td><td>Recompensa de progreso; ablación con la escasa; <code>reward.step</code></td></tr>
+<tr><td>ε-greedy con decaimiento; on/off-policy</td><td>U2</td><td>Exploración de DQN; justificación de PPO frente a DQN</td></tr>
+<tr><td>Exploring starts y domain randomization</td><td>U2</td><td>Semilla de mapa aleatoria por episodio</td></tr>
+<tr><td>Optuna (TPE, MedianPruner)</td><td>U2 Lab 2.10; U3 Lab 3.7</td><td>Ajuste de PPO</td></tr>
+<tr><td>DQN: replay y red objetivo; Rainbow</td><td>U3 semana 1</td><td>Línea de Mauro</td></tr>
+<tr><td>Diseño de observación y recompensa; "trampa" del retorno; DIARIO.md</td><td>U3 semana 2 (Snake)</td><td>Reglas de la sección 4; diario del equipo</td></tr>
+<tr><td>PPO, GAE, clipping, entornos en paralelo</td><td>U3 semana 3</td><td>Algoritmo principal</td></tr>
+<tr><td>HER: cuándo aplica</td><td>U3 semana 4</td><td>Descartado de forma justificada</td></tr>
+<tr><td>Semillas, evaluación separada, IC, IQM, sobreajuste a semillas</td><td>U3 semana 4; U3 versión reducida</td><td>Protocolo de la sección 9</td></tr>
+<tr><td>Estudio de ablación (hipótesis previas, una pieza cada vez)</td><td>Guía de ablación</td><td>Recompensa escasa frente a progreso; PPO frente a MaskablePPO</td></tr>
+<tr><td>Curriculum learning (fases con hito sostenido)</td><td>U4 Técnicas adicionales</td><td>Fase 2</td></tr>
+<tr><td>MARL: IPPO, MAPPO, masb3</td><td>U4; masb3-examples</td><td>Fase 3</td></tr>
+<tr><td>SB3, rl_zoo3, TensorBoard</td><td>Lab 2.0; U3</td><td>Toda la infraestructura</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section id="curriculum" class="band"><div class="wrap">
+<h2>6. Curriculum learning: fuera de la fase 1, diseñado para la fase 2</h2>
+<div class="text">
+<p><span class="tag off">Fase 1: no se usa</span> El equipo distingue dos cosas. El <b>desarrollo incremental</b> (v0→v3) es el plan de trabajo: cada versión se entrena desde cero y se valida antes de pasar a la siguiente. El <b>curriculum learning</b> (U4) es una técnica de entrenamiento: un mismo agente atraviesa etapas conservando sus pesos. Si en algún momento se parte de un modelo de la versión anterior, se anota en el <code>DIARIO.md</code>, porque eso ya es un curriculum manual.</p>
+<p><span class="tag">Fase 2: diseño</span> Con trenes y ríos, los 5 niveles de <code>DIFFICULTY_LEVELS</code> dan un curriculum natural:</p>
+<ul>
+<li><b>Etapas:</b> L1 (vehículos al 60 %) → L2 (trenes con aviso largo) → L3 (ríos, <code>speedup</code> suave) → L4 (cámara, troncos cortos) → L5 (todo, más rápido). Las etapas se ejecutan en un solo proceso con un callback que cambia la configuración del entorno en los 8 VecEnv.</li>
+<li><b>Promoción:</b> tasa de éxito ≥ 80 % sostenida en 2 evaluaciones seguidas de 20 episodios (el "16 de los últimos 20" de la U4), con un mínimo de 100k pasos por etapa.</li>
+<li><b>Si el agente empeora:</b> la caída al empezar una etapa es esperable ("el ascenso a una liga superior", U4). Si en la etapa nueva la tasa de éxito se queda por debajo del 40 % durante 3 evaluaciones, se mezcla un 25 % de episodios de la etapa anterior en lugar de retroceder. Así se evita el olvido sin perder lo ganado.</li>
+<li><b>Experimento comparativo:</b> curriculum L1→L5 frente a entrenar desde cero en L5, con el mismo presupuesto total de pasos, 5 semillas (100–104) y la tasa de éxito en L5 como métrica. Se mide también cuántos pasos tarda cada uno en llegar al 50 % de éxito.</li>
+</ul>
+</div>
+</div></section>
+
+<section id="arquitectura" class="band"><div class="wrap">
+<h2>7. Arquitectura: una lógica, dos lenguajes, contratos explícitos</h2>
+<figure class="diagram">
+<svg viewBox="0 0 1000 500" role="img" aria-label="Arquitectura: core.js alimenta render.js y el cliente WebSocket del navegador; el servidor adaptador en Python carga modelos de runs. Las trazas del arnés de Node se comparan con el port en Python en los tests de paridad. El port alimenta RoadCrossingEnv, train.py escribe runs y analysis genera las gráficas.">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker></defs>
+<g font-family="system-ui,sans-serif" font-size="13" fill="currentColor">
+<rect x="10" y="10" width="980" height="160" rx="8" fill="#454a59" fill-opacity=".10" stroke="none"/>
+<text x="24" y="32" font-weight="700">Navegador · juego y demo</text>
+<rect x="10" y="190" width="600" height="110" rx="8" fill="#c42f68" fill-opacity=".07"/>
+<text x="24" y="212" font-weight="700">Paridad · fase 0</text>
+<rect x="10" y="320" width="980" height="170" rx="8" fill="#99c846" fill-opacity=".14"/>
+<text x="24" y="342" font-weight="700">Python · entrenamiento headless</text>
+<g fill="none" stroke="currentColor" stroke-width="1.5">
+<rect x="40" y="70" width="150" height="56" rx="5"/><rect x="250" y="70" width="150" height="56" rx="5"/><rect x="460" y="70" width="160" height="56" rx="5"/><rect x="720" y="62" width="250" height="72" rx="5" stroke="#c42f68" stroke-width="2"/>
+<rect x="40" y="225" width="160" height="56" rx="5"/><rect x="250" y="225" width="160" height="56" rx="5"/>
+<rect x="40" y="380" width="150" height="56" rx="5"/><rect x="250" y="380" width="160" height="56" rx="5"/><rect x="470" y="380" width="160" height="56" rx="5"/><rect x="690" y="380" width="130" height="56" rx="5"/><rect x="860" y="380" width="115" height="56" rx="5"/>
+</g>
+<g text-anchor="middle">
+<text x="115" y="95" font-weight="650">render.js</text><text x="115" y="113">Three.js</text>
+<text x="325" y="95" font-weight="650">core.js</text><text x="325" y="113">lógica pura</text>
+<text x="540" y="95" font-weight="650">agent-client.js</text><text x="540" y="113">?agent=ws://…</text>
+<text x="845" y="88" font-weight="650">adapter/server.py</text><text x="845" y="106">obs.py compartido</text><text x="845" y="122">carga el modelo + meta.json</text>
+<text x="120" y="250" font-weight="650">tests/parity</text><text x="120" y="268">pytest</text>
+<text x="330" y="250" font-weight="650">node_trace.mjs</text><text x="330" y="268">ejecuta core.js</text>
+<text x="115" y="405" font-weight="650">sim/</text><text x="115" y="423">port Python</text>
+<text x="330" y="405" font-weight="650">envs/</text><text x="330" y="423">RoadCrossingEnv</text>
+<text x="550" y="405" font-weight="650">train.py</text><text x="550" y="423">SB3 · 8 VecEnv</text>
+<text x="755" y="405" font-weight="650">runs/</text><text x="755" y="423">modelos y logs</text>
+<text x="917" y="405" font-weight="650">analysis/</text><text x="917" y="423">gráficas</text>
+</g>
+<g stroke="currentColor" stroke-width="1.5" fill="none" marker-end="url(#ar)">
+<line x1="250" y1="98" x2="192" y2="98"/>
+<line x1="460" y1="98" x2="402" y2="98"/>
+<line x1="622" y1="86" x2="718" y2="86"/>
+<line x1="718" y1="112" x2="622" y2="112"/>
+<line x1="325" y1="128" x2="325" y2="223"/>
+<line x1="250" y1="253" x2="202" y2="253"/>
+<line x1="115" y1="378" x2="115" y2="283"/>
+<line x1="190" y1="408" x2="248" y2="408"/>
+<line x1="410" y1="408" x2="468" y2="408"/>
+<line x1="630" y1="408" x2="688" y2="408"/>
+<line x1="820" y1="408" x2="858" y2="408"/>
+<line x1="755" y1="378" x2="755" y2="136" stroke-dasharray="5 4"/>
+</g>
+<text x="221" y="90" text-anchor="middle" font-size="12">estado</text>
+<text x="431" y="90" text-anchor="middle" font-size="12">step(a)</text>
+<text x="670" y="80" text-anchor="middle" font-size="12">C2 estado</text>
+<text x="670" y="128" text-anchor="middle" font-size="12">acción</text>
+<text x="670" y="152" text-anchor="middle" font-size="12" font-weight="650">C7 WebSocket lockstep</text>
+<text x="333" y="180" font-size="12">misma configuración (C3)</text>
+<text x="226" y="244" text-anchor="middle" font-size="12">C6</text>
+<text x="124" y="312" font-size="12">C1</text>
+<text x="219" y="400" text-anchor="middle" font-size="12">C1</text>
+<text x="439" y="400" text-anchor="middle" font-size="12">C3</text>
+<text x="659" y="400" text-anchor="middle" font-size="12">C4 C5</text>
+<text x="765" y="300" font-size="12">carga el modelo (C4)</text>
+</g>
+</svg>
+<figcaption>Una sola lógica de juego, escrita dos veces (core.js y sim/) y atada por los tests de paridad. El adaptador reutiliza obs.py, así que la política ve en el navegador exactamente lo mismo que vio al entrenar.</figcaption>
+</figure>
+
+<h3>Contratos compartidos (se fijan antes de trabajar en paralelo)</h3>
+<p class="small">C1 API del simulador · C2 estado crudo · C3 configuración de nivel · C4 modelo guardado · C5 logs de evaluación · C6 traza de paridad · C7 mensajes del adaptador (sección 8). La interfaz del entorno es la de Gymnasium.</p>
+<pre><code># C1 · sim/crossing_sim.py (core.js expone lo mismo: createGame(cfg, seed) → {reset, step, state, validActions})
+class CrossingSim:
+    def __init__(self, cfg: LevelConfig, seed: int): ...
+    def reset(self, seed: int | None = None) -> RawState: ...
+    def step(self, action: int) -> StepEvents:   # avanza 0,2 s = 12 subpasos de 1/60 s
+        ...                                     # StepEvents: new_rows:int, dead:bool, death_reason:str|None
+    def state(self) -> RawState: ...            # C2
+    def valid_actions(self) -> np.ndarray: ...  # bool[5]
+
+# envs/road_crossing.py (Gymnasium)
+class RoadCrossingEnv(gym.Env):
+    observation_space = spaces.Box(-1.0, 1.0, shape=(361,), dtype=np.float32)
+    action_space = spaces.Discrete(5)          # 0 quieto, 1 adelante, 2 atrás, 3 izquierda, 4 derecha
+    def __init__(self, level: str | LevelConfig = "v1", render_mode=None): ...
+    def reset(self, *, seed=None, options=None) -> tuple[np.ndarray, dict]: ...
+    def step(self, action) -> tuple[np.ndarray, float, bool, bool, dict]: ...
+    def action_masks(self) -> np.ndarray: ...  # para MaskablePPO
+# info: {"max_row", "is_success", "death_reason", "action_mask", "speed_multiplier"}
+# envs/obs.py:  build_obs(raw_state: dict, cfg) -> np.ndarray   ← lo usan el entorno y el adaptador</code></pre>
+<div class="grid2">
+<div>
+<pre><code>// C2 · estado crudo (JSON, igual en JS y Python)
+{
+  "t": 42, "time": 8.4,
+  "player": {"row": 7, "tile": -2, "max_row": 9},
+  "camera": {"enabled": true, "y_rows": 6.3,
+             "death_rows": 5},
+  "speed_multiplier": 1.18,
+  "rows": [   // como mínimo de r-1 a r+5
+    {"index": 8, "type": "car", "direction": 1,
+     "speed": 184.1,          // px/s efectivos
+     "vehicles": [{"x": -120.5, "half_len": 30}]},
+    {"index": 9, "type": "forest",
+     "trees": [-3, 0, 4, 6]}
+  ],
+  "dead": false, "death_reason": null
+}</code></pre>
+</div>
+<div>
+<pre><code># C3 · configs/levels/v3.yaml
+# mismas claves que DEFAULT_CONFIG en el JS
+name: v3
+vehicleSpeedScale: 1.0
+speedup: true
+speedupPerRow: 0.02
+speedupMax: 2.0
+cameraScroll: true
+cameraSpeed: 0.6
+cameraGrace: 2
+cameraDeathRows: 5
+trains: false        # fase 2
+water: false         # fase 2
+episode: {target_row: 50, max_steps: 300}
+reward: {progress: 0.1, success: 1.0,
+         death: -1.0, step: 0.0}</code></pre>
+</div>
+</div>
+<div class="grid2">
+<div>
+<pre><code># C4 · runs/&lt;version&gt;/&lt;algo&gt;/seed_&lt;n&gt;/
+model.zip  config.json  eval.csv  tb/  meta.json
+# meta.json
+{"algo": "maskable_ppo", "level": "v3",
+ "obs_version": "grid-7x17x3+4-v1",
+ "n_actions": 5, "seed": 101,
+ "total_steps": 2000000,
+ "git_commit": "…", "sb3": "…", "created": "…"}</code></pre>
+</div>
+<div>
+<pre><code># C5 · eval.csv (una fila por evaluación)
+step,success_rate,mean_max_row,mean_return,mean_len,
+death_car,death_truck,death_camera,timeout
+
+# C6 · traza de paridad (JSONL, una línea por paso)
+{"seed": 7, "t": 12, "action": 1,
+ "row": 5, "tile": 0, "max_row": 5,
+ "dead": false, "reason": null, "cam_y": 3.1,
+ "vehicles": [[6, -120.5], [6, 84.0]]}</code></pre>
+</div>
+</div>
+
+<h3>Estructura del repositorio</h3>
+<pre><code>road-crossing-rl/
+├── environment_example/     index.html, core.js, render.js, agent-client.js, style.css
+├── sim/                     crossing_sim.py, rng.py (mulberry32), hitboxes.py, rows.py
+├── envs/                    road_crossing.py, obs.py, rewards.py, registro en Gymnasium
+├── baselines/               random_policy.py, heuristic.py
+├── configs/levels/          v0.yaml … v3.yaml   (fase 2: l1.yaml … l5.yaml)
+├── configs/algos/           ppo.yaml, maskable_ppo.yaml, dqn.yaml
+├── train.py  evaluate.py  tune_optuna.py  run_matrix.py
+├── adapter/                 server.py, protocol.py
+├── analysis/                stats.py (bootstrap, IQM), plots.py
+├── tools/                   node_trace.mjs
+├── tests/                   parity/ (traces/, test_parity.py), env/, adapter/
+├── runs/                    (en .gitignore)
+├── docs/                    diseno_proyecto.html
+├── DIARIO.md  README.md  requirements.txt  setup.sh  Makefile</code></pre>
+</div></section>
+
+<section id="adaptador" class="band"><div class="wrap">
+<h2>8. Adaptador: el navegador envía el estado y Python responde con la acción, paso a paso</h2>
+<div class="grid2">
+<div>
+<h3>Funcionamiento</h3>
+<ol>
+<li>Se lanza el servidor: <code>python -m adapter.serve --run runs/v3/maskable_ppo/seed_101</code>. Lee <code>meta.json</code>, elige la clase de SB3 (<code>PPO</code>, <code>MaskablePPO</code> o <code>DQN</code>) y carga <code>model.zip</code>. Se niega a arrancar si <code>obs_version</code> no coincide con el <code>obs.py</code> actual.</li>
+<li>Se abre el juego con <code>?agent=ws://localhost:8765&amp;level=v3&amp;seed=42</code>. Sin <code>?agent</code>, el juego se controla con el teclado como siempre.</li>
+<li><b>Lockstep:</b> en cada punto de decisión (jugador parado), <code>core.js</code> se detiene y el cliente envía el estado crudo (C2). Python construye la observación con <code>build_obs</code> y devuelve la acción. <code>core.js</code> la ejecuta en 12 subpasos fijos, y <code>render.js</code> los dibuja a ritmo real.</li>
+<li>La latencia de la red no cambia la partida, solo su ritmo. Si no llega respuesta en 2 s, el juego muestra "esperando al agente" y sigue en pausa.</li>
+</ol>
+<h3>Verificación</h3>
+<p>Una partida con semilla dirigida por el adaptador debe producir la misma traza (C6) que el simulador de Python con la misma política. El test automático usa <code>core.js</code> en Node con el mismo cliente WebSocket; la prueba en navegador es manual y se graba para el informe.</p>
+</div>
+<div>
+<h3>C7 · mensajes (JSON sobre WebSocket)</h3>
+<pre><code>// juego → Python
+{"type": "hello", "protocol": 1,
+ "level": "v3", "seed": 42}
+// Python → juego
+{"type": "ready", "algo": "maskable_ppo",
+ "obs_version": "grid-7x17x3+4-v1"}
+// juego → Python, en cada decisión
+{"type": "state", "episode": 3, "step": 42,
+ "state": { …C2… }}
+// Python → juego
+{"type": "action", "episode": 3, "step": 42,
+ "action": 1}
+// juego → Python, al terminar
+{"type": "episode_end", "episode": 3,
+ "max_row": 37, "reason": "car"}
+// cualquiera de los dos
+{"type": "error", "msg": "obs_version distinta"}</code></pre>
+<p class="small">Si llega una acción con un <code>step</code> que no corresponde, se descarta y se registra. El protocolo admite una lista de acciones, pensando en la fase 3 con varios agentes.</p>
+</div>
+</div>
+</div></section>
+
+<section id="evaluacion" class="band"><div class="wrap">
+<h2>9. Evaluación: tasa de éxito con 5 semillas nuevas, decidida antes de ver resultados</h2>
+<div class="grid2">
+<div>
+<ul>
+<li><b>Ajuste frente a reporte:</b> las semillas 0 y 1 sirven para explorar y para Optuna, "barato". Lo que se reporta usa las semillas 100–104, que no se usan para ajustar (U3 semana 4).</li>
+<li><b>Evaluación:</b> cada 25k pasos, 50 episodios con política determinista en un entorno aparte, sobre 50 mapas fijos (semillas de mapa 10.000–10.049), los mismos para todos los métodos.</li>
+<li><b>Métrica principal:</b> tasa de éxito final, la media de las 3 últimas evaluaciones. Entre semillas: media, IC 95 % por bootstrap e IQM (Agarwal et al., 2021).</li>
+<li><b>Secundarias:</b> fila máxima media, AUC de la curva, pasos hasta el 50 % de éxito y causas de muerte. Nunca el "mejor retorno visto" (guía de ablación).</li>
+<li><b>Presupuesto igual para todos:</b> 1M de pasos por ejecución en v0–v2 y 2M en v3. Si el simulador es más lento de lo previsto, se baja para todos por igual y se anota.</li>
+<li><b>Reglas:</b> no se relanzan las semillas "malas"; cada ejecución guarda su <code>config.json</code> y las versiones de las librerías (<code>pip freeze</code>).</li>
+</ul>
+</div>
+<div>
+<h3>Matriz de experimentos</h3>
+<div class="scroll"><table>
+<thead><tr><th>Experimento</th><th>Nivel</th><th class="n">Ejecuciones</th><th>Responsable</th></tr></thead>
+<tbody>
+<tr><td>Aleatoria y heurística</td><td>v0–v3</td><td class="n">50 mapas</td><td>Xabi</td></tr>
+<tr><td>PPO por versión</td><td>v0–v3</td><td class="n">4 × 3</td><td>Xabi</td></tr>
+<tr><td>Recompensa escasa frente a progreso (PPO)</td><td>v1</td><td class="n">2 × 5</td><td>Xabi</td></tr>
+<tr><td>Optuna PPO</td><td>v3</td><td class="n">20 trials</td><td>Alberto</td></tr>
+<tr><td>PPO por defecto frente a ajustado</td><td>v3</td><td class="n">2 × 5</td><td>Alberto</td></tr>
+<tr><td>DQN</td><td>v3</td><td class="n">5</td><td>Mauro</td></tr>
+<tr><td>Sensibilidad de <code>exploration_fraction</code> en DQN</td><td>v3</td><td class="n">3 × 2</td><td>Mauro</td></tr>
+<tr><td>MaskablePPO</td><td>v3</td><td class="n">5</td><td>Katherine</td></tr>
+</tbody></table></div>
+<p class="small">Las ejecuciones de cada línea corren en el portátil de su responsable (4 máquinas en paralelo, en CPU).</p>
+</div>
+</div>
+<h3>Gráficas previstas</h3>
+<ol class="text">
+<li>Curvas de aprendizaje (tasa de éxito frente a pasos, media + IC sombreado) de PPO, MaskablePPO y DQN en v3, con líneas horizontales para la aleatoria y la heurística.</li>
+<li>Barras de IQM con IC de la tasa de éxito final, por método.</li>
+<li>Causas de muerte apiladas, por método.</li>
+<li>Histograma de la fila máxima en modo infinito (la puntuación del juego).</li>
+<li>Tasa de éxito por versión v0→v3: el coste de cada mecánica.</li>
+<li>PPO frente a MaskablePPO: curvas + porcentaje de acciones inválidas intentadas por PPO.</li>
+</ol>
+<p class="text">Para las ablaciones se escriben las hipótesis antes de lanzar, en <code>DIARIO.md</code>. Ejemplo: "Si quitamos el enmascaramiento, esperamos que PPO tarde más en alcanzar el 50 % de éxito, pero que su tasa de éxito final no cambie, porque las acciones inválidas solo cuestan tiempo".</p>
+</div></section>
+
+<section id="reparto" class="band"><div class="wrap">
+<h2>10. Reparto: todos hacen la fase 0 y después cada persona tiene infraestructura y una línea de RL propia</h2>
+<p class="text"><b>Fase 0 (port y paridad): todos</b>, unas 10 h por persona, con las subtareas F0.1–F0.4 de la sección 3. Después, cuatro bloques de carga comparable. Cada persona escribe el capítulo de su línea; Katherine monta el documento final.</p>
+<div class="grid2">
+<div class="person">
+<h3>Mauro: evaluación y gráficas + DQN</h3>
+<p><b>Tareas:</b> <code>evaluate.py</code> (50 mapas fijos, política determinista, escribe <code>eval.csv</code> según C5), <code>analysis/stats.py</code> (bootstrap, IQM), <code>analysis/plots.py</code> (las 6 gráficas). Línea DQN: configuración de rl_zoo3, 5 semillas en v3 y sensibilidad de <code>exploration_fraction</code>.</p>
+<p><b>Terminado cuando:</b> <code>make plots</code> regenera las 6 gráficas a partir de <code>runs/</code>; los resultados de DQN tienen IC; capítulo escrito.</p>
+<p><b>Mock:</b> carpetas <code>runs/</code> sintéticas con <code>eval.csv</code> inventados para desarrollar las gráficas antes de tener datos reales.</p>
+<p><b>Horas:</b> fase 0: 10 · infraestructura: 12 · DQN: 15 · informe: 4 = <b>41 h</b></p>
+</div>
+<div class="person">
+<h3>Xabi: entorno + diseño del MDP</h3>
+<p><b>Tareas:</b> <code>RoadCrossingEnv</code>, <code>obs.py</code>, recompensa, <code>configs/levels</code> v0–v3, <code>action_masks()</code>, tests del entorno y <code>check_env</code>, baselines aleatoria y heurística. Línea MDP: PPO con 3 semillas por versión y ablación de la recompensa (escasa frente a progreso).</p>
+<p><b>Terminado cuando:</b> <code>check_env</code> pasa; tests de observación y recompensa en verde; cifras de las baselines en v0–v3; capítulo del coste por mecánica escrito.</p>
+<p><b>Mock:</b> mientras termina la fase 0, un <code>MockSim</code> que cumple C1 con filas fijas y vehículos lineales.</p>
+<p><b>Horas:</b> fase 0: 10 · infraestructura: 14 · MDP: 14 · informe: 4 = <b>42 h</b></p>
+</div>
+<div class="person">
+<h3>Alberto: <code>train.py</code> + PPO y Optuna</h3>
+<p><b>Tareas:</b> <code>train.py</code> (CLI <code>--algo --level --seed --steps</code>, 8 SubprocVecEnv, callback de evaluación conectado a <code>evaluate.py</code>, escritura de C4), <code>run_matrix.py</code>, <code>setup.sh</code>, <code>requirements.txt</code>, <code>Makefile</code>. Línea PPO: configuración de partida, Optuna en v3 con las semillas 0–1 y reentrenamiento con 100–104.</p>
+<p><b>Terminado cuando:</b> un clon limpio + <code>setup.sh</code> + <code>make train</code> funciona; mejores hiperparámetros publicados en <code>configs/algos/ppo.yaml</code>; comparación de PPO por defecto frente a ajustado con IC.</p>
+<p><b>Mock:</b> desarrolla <code>train.py</code> con <code>CartPole-v1</code> hasta que exista <code>RoadCrossingEnv</code>.</p>
+<p><b>Horas:</b> fase 0: 10 · infraestructura: 12 · PPO + Optuna: 16 · informe: 4 = <b>42 h</b></p>
+</div>
+<div class="person">
+<h3>Katherine: adaptador y demo + MaskablePPO</h3>
+<p><b>Tareas:</b> <code>agent-client.js</code>, <code>adapter/server.py</code> y <code>protocol.py</code>, carga del modelo desde <code>meta.json</code>, test de punta a punta, guion de la demo, montaje del informe. Línea MaskablePPO: 5 semillas en v3 con los hiperparámetros de Alberto, y análisis de las acciones inválidas.</p>
+<p><b>Terminado cuando:</b> un modelo de v0 juega en el navegador con la semilla 42 y la traza coincide con la del simulador; comparación PPO frente a MaskablePPO con IC; informe ensamblado.</p>
+<p><b>Mock:</b> un modelo aleatorio guardado con un <code>meta.json</code> válido y <code>core.js</code> en Node como "navegador".</p>
+<p><b>Horas:</b> fase 0: 10 · infraestructura: 14 · MaskablePPO: 12 · informe y defensa: 6 = <b>42 h</b></p>
+</div>
+</div>
+<h3>Dependencias y puntos de integración</h3>
+<div class="scroll"><table>
+<thead><tr><th>Punto</th><th>Qué se integra</th><th>Quién depende de quién</th></tr></thead>
+<tbody>
+<tr><td>I0</td><td>Contratos C1–C7 acordados (primer día de la fase 0)</td><td>Todos, antes de trabajar en paralelo</td></tr>
+<tr><td>I1</td><td>Fin de la fase 0: <code>sim/</code> + paridad en verde</td><td>Xabi cambia el mock por <code>sim/</code></td></tr>
+<tr><td>I2</td><td><code>RoadCrossingEnv</code> v0 + <code>train.py</code>: primera ejecución de PPO de 50k pasos (smoke test)</td><td>Alberto y Mauro dependen de Xabi; todas las líneas RL arrancan aquí</td></tr>
+<tr><td>I3</td><td><code>evaluate.py</code> enganchado al callback de <code>train.py</code></td><td>Alberto depende de Mauro (por C5)</td></tr>
+<tr><td>I4</td><td>Hiperparámetros ajustados de PPO</td><td>Katherine repite MaskablePPO con ellos (hasta entonces usa los de rl_zoo3)</td></tr>
+<tr><td>I5</td><td>Un modelo real de v0 juega en el navegador</td><td>Katherine depende de C4 (Alberto) y de <code>obs.py</code> (Xabi)</td></tr>
+<tr><td>I6</td><td>Congelación del código y matriz final con las semillas 100–104</td><td>Todos</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section id="calendario" class="band"><div class="wrap">
+<h2>11. Calendario: orden de las fases y fechas fijas del enunciado</h2>
+<ul class="timeline text">
+<li><b>Ya</b> Fase 0 conjunta: contratos, refactor, port y paridad. Termina cuando la paridad pasa.</li>
+<li><b>Después</b> Entorno v0 + <code>train.py</code> + primera ejecución de PPO (I2). Punto de control: PPO supera a la heurística en v0.</li>
+<li><b>Después</b> v1 → v3 y las cuatro líneas RL en paralelo; adaptador con un modelo real (I5).</li>
+<li><b>Antes de la entrega</b> Congelación del código y matriz final con las semillas 100–104 (I6); dejar al menos una semana para gráficas, informe y ensayo.</li>
+<li class="fix"><b>11 de enero de 2027</b> Entrega del código y los scripts de preparación (R3, R10).</li>
+<li class="fix"><b>Del 11 al 15 de enero de 2027</b> Presentación y defensa con demo (R11).</li>
+<li><b>Si la fase 1 termina antes</b> Fase 2 y, después, fase 3 (sección 13).</li>
+</ul>
+<p class="small text">Supuestos: unas 8 h por persona y semana, sin trabajo en Navidad ni en Año Nuevo, y entrenamiento en CPU.</p>
+</div></section>
+
+<section id="riesgos" class="band"><div class="wrap">
+<h2>12. Riesgos y mitigaciones</h2>
+<div class="scroll"><table>
+<thead><tr><th>Riesgo</th><th>Señal</th><th>Mitigación</th></tr></thead>
+<tbody>
+<tr><td>La paridad nunca llega a ser total (orden de operaciones con decimales, reaparición de vehículos)</td><td>Tests en rojo en casos raros</td><td>Hitboxes explícitas y dt fijo en ambos lados; comparar primero valores discretos; documentar las diferencias conocidas y seguir adelante sin bloquear al resto</td></tr>
+<tr><td>El simulador es lento</td><td>Menos de 5.000 pasos/s en el benchmark</td><td>Vectorizar por fila con numpy y generar solo las filas visibles; si no basta, bajar el presupuesto para todos por igual</td></tr>
+<tr><td>El agente se queda parado o "farmea"</td><td>El retorno sube y el éxito no</td><td>Recompensa sobre la fila máxima; límite de pasos; comparar siempre por éxito y por filas</td></tr>
+<tr><td>PPO no consigue cronometrar el cruce en v1</td><td>El éxito se estanca por debajo de la heurística</td><td>"Quieto" de 0,1 s; más <code>ent_coef</code>; revisar la observación con la heurística como diagnóstico</td></tr>
+<tr><td>Varianza entre semillas</td><td>IC muy anchos</td><td>5 semillas como mínimo y 10 si la diferencia es moderada (fórmula de la guía de ablación); explorar barato y confirmar caro</td></tr>
+<tr><td>El adaptador se desincroniza</td><td>La partida del navegador difiere de la del simulador</td><td>Lockstep con <code>step</code> numerado; comprobación de <code>obs_version</code>; test de punta a punta</td></tr>
+<tr><td>Integración tardía</td><td>Las piezas no encajan al final</td><td>Contratos C1–C7 en I0, mocks por bloque, puntos de integración I1–I6</td></tr>
+<tr><td>Sobreajuste a los mapas o semillas de evaluación</td><td>Gran diferencia entre ajuste y reporte</td><td>Rangos de semillas separados para entrenamiento, ajuste, reporte y evaluación</td></tr>
+<tr><td>Menos horas de las previstas por Navidad</td><td>Retraso en I2</td><td>Fase 1 como único compromiso; dentro de cada línea, primero 5 semillas en v3 y después los experimentos secundarios</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section id="fase2" class="band"><div class="wrap">
+<h2>13. Fase 2: juego más complejo; fase 3: multiagente</h2>
+<div class="scroll"><table>
+<thead><tr><th>Opción</th><th>Qué es</th><th>Pros</th><th>Contras</th><th>Esfuerzo</th><th>Decisión</th></tr></thead>
+<tbody>
+<tr><td><b>Juego más complejo</b></td><td>Portar trenes (semáforo con aviso, generador con semilla) y ríos (troncos que arrastran, caída al agua, borde); añadir canales a la observación; niveles 1–5; curriculum (sección 6)</td><td>Reutiliza todo; el aviso del tren introduce observación parcial con información temporal; recupera el curriculum de la U4</td><td>Poca novedad algorítmica</td><td>Medio, 40–60 h</td><td><span class="tag">Fase 2</span></td></tr>
+<tr><td><b>Carrera multiagente</b></td><td>N pollos en el mismo mapa; gana quien llega primero y pueden bloquearse entre sí. Con <code>masb3.base.BaseMAEnv</code> + IPPO con política compartida (U4)</td><td>Material y librería del profesor; entorno no estacionario; comportamiento emergente</td><td>Entrenamiento más caótico y dependiente de la semilla (aviso de la U4); el render y el adaptador pasan a ser multiagente</td><td>Alto, 80–100 h</td><td><span class="tag">Fase 3</span></td></tr>
+<tr><td>Controlador adversario</td><td>Un segundo agente decide dónde y a qué velocidad salen los vehículos; juego de suma cero con self-play</td><td>El más original; genera un curriculum adversario</td><td>Muy inestable; tendencia a hacer el tráfico imposible si no se limita</td><td>Muy alto</td><td><span class="tag off">Idea futura</span></td></tr>
+</tbody></table></div>
+<p class="text">Para que la fase 3 sea viable con poco coste, la fase 1 ya deja preparado lo siguiente: <code>sim/</code> admite varios jugadores en su estado interno, aunque en la fase 1 solo se use uno, y el protocolo C7 admite una lista de acciones.</p>
+</div></section>
+
+<section id="decisiones" class="band"><div class="wrap">
+<h2>14. Decisiones tomadas en la sesión de preguntas (2 de diciembre de 2026)</h2>
+<div class="scroll"><table>
+<thead><tr><th>#</th><th>Decisión</th><th>Alternativas descartadas</th></tr></thead>
+<tbody>
+<tr><td>D1</td><td>Fase 1 = baseline + <code>vehicleSpeedScale</code>, <code>speedup</code> y <code>cameraScroll</code></td><td>Solo baseline; todo incluido (trenes y ríos pasan a la fase 2)</td></tr>
+<tr><td>D2</td><td>Desarrollo incremental v0→v3; curriculum fuera de la fase 1</td><td>Curriculum como experimento de la fase 1</td></tr>
+<tr><td>D3</td><td>Macro-paso de 0,2 s con 12 subpasos de 1/60 s; un solo movimiento a la vez</td><td>dt fijo de 0,1 s; espera más corta</td></tr>
+<tr><td>D4</td><td><code>Discrete(5)</code> con quieto; inválido equivale a quieto; <code>action_mask</code></td><td><code>Discrete(4)</code>; <code>Discrete(3)</code></td></tr>
+<tr><td>D5</td><td>Meta a 50 filas, límite de 300 pasos, fila máxima como métrica secundaria</td><td>Infinito con límite; corte por falta de progreso</td></tr>
+<tr><td>D6</td><td>Observación en rejilla egocéntrica de 7 × 17 × 3 + 4 extras (el equipo corrigió primero la elección de "características por fila")</td><td>Características por fila; píxeles</td></tr>
+<tr><td>D7</td><td>Recompensa: +0,1 por fila nueva, +1 por meta, −1 por muerte, 0 por paso</td><td>Solo escasa; shaping por peligro</td></tr>
+<tr><td>D8</td><td>PPO + DQN + baselines aleatoria y heurística; rl_zoo3 como punto de partida; Optuna para PPO</td><td>A2C, REINFORCE, Q-Learning tabular</td></tr>
+<tr><td>D9</td><td>Técnica nueva: MaskablePPO</td><td>RecurrentPPO, QR-DQN, behaviour cloning</td></tr>
+<tr><td>D10</td><td>Refactor <code>core.js</code>/<code>render.js</code> → port a Python → paridad con Node frente a pytest</td><td>Portar sin refactor; simular con Node desde Python</td></tr>
+<tr><td>D11</td><td>Adaptador WebSocket en lockstep; estado crudo enviado; <code>obs.py</code> compartido</td><td>Playwright (solo para grabar vídeos, si sobra tiempo); HTTP con consultas periódicas</td></tr>
+<tr><td>D12</td><td>Protocolo de evaluación de la sección 9</td><td>—</td></tr>
+<tr><td>D13</td><td>Fase 0 hecha por todos, sin fecha límite, empezando ya</td><td>Port asignado a una sola persona</td></tr>
+<tr><td>D14</td><td>Reparto: Mauro (evaluación + DQN), Xabi (entorno + MDP), Alberto (<code>train.py</code> + PPO/Optuna), Katherine (adaptador + MaskablePPO); todos hacen RL</td><td>Bloques solo de infraestructura</td></tr>
+<tr><td>D15</td><td>Calendario reducido a los hitos fijos y al orden de las fases</td><td>Calendario semanal detallado</td></tr>
+<tr><td>D16</td><td>Opción B consultada con el profesorado</td><td>—</td></tr>
+<tr><td>D17</td><td>Fase 2 = juego más complejo; fase 3 = multiagente</td><td>Controlador adversario (idea futura)</td></tr>
+</tbody></table></div>
+</div></section>
+
+</main>
+<footer>Documento de diseño · Road Crossing RL · MUCSI 2026-27 · Fuentes: enunciado del proyecto, presentaciones U1–U4, Lab 2.0, guía de ablación y <code>environment_example/script.js</code> (commit 9708e74).</footer>
+</body>
+</html>
