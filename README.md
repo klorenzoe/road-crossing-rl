@@ -5,7 +5,7 @@ Proyecto de aprendizaje por refuerzo en Python donde un agente aprende a cruzar 
 ## Estado
 
 - **Fase 0 (port a Python + paridad): hecha.** La lógica del juego está separada del render (`core.js`), es determinista y está portada a Python (`sim/`). Los tests de paridad comparan los dos paso a paso y coinciden bit a bit.
-- **Infraestructura de entrenamiento: hecha** (`setup.sh`, `train.py`, `run_matrix.py`, `tune_optuna.py`, `Makefile`). Probada con CartPole a la espera del entorno.
+- **Infraestructura de entrenamiento: hecha** (`setup.sh`, `train.py`, `run_matrix.py`, `tune_optuna.py`, `Makefile`). Probada con CartPole en Linux y macOS (54 tests en verde; PPO a unos 7.700 pasos/s con 8 entornos en el Mac de Alberto) a la espera del entorno.
 - Fase 1 (entorno Gymnasium, PPO, MaskablePPO, DQN): en curso.
 
 ## Requisitos
