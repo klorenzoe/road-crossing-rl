@@ -1,0 +1,14 @@
+# v3 · + cámara que avanza: presión de tiempo
+name: v3
+vehicleSpeedScale: 1.0
+speedup: true
+speedupPerRow: 0.02
+speedupMax: 2.0
+cameraScroll: true
+cameraSpeed: 0.6
+cameraGrace: 2
+cameraDeathRows: 5
+trains: false        # fase 2
+water: false         # fase 2
+episode: {target_row: 50, max_steps: 300}
+reward: {progress: 0.1, success: 1.0, death: -1.0, step: 0.0}

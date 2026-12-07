@@ -1,0 +1,20 @@
+# Dependencias fijadas (requisito R3/R6). Instalar con ./setup.sh
+# Probado con Python 3.10-3.13 en CPU. Si alguien añade una librería, que la
+# fije aquí con == y la añada a la comprobación de imports de setup.sh.
+
+# Fase 0: simulador y tests de paridad
+numpy==2.5.5
+PyYAML==6.0.4
+pytest==9.2.0
+
+# Fase 1: entorno y entrenamiento
+gymnasium==1.4.0
+torch==2.15.0
+stable-baselines3==2.9.2
+sb3-contrib==2.9.2          # MaskablePPO
+optuna==5.1.0               # ajuste de PPO
+tensorboard==2.22.0         # curvas durante el entrenamiento
+
+# Pendiente de cada línea (añadir con versión fijada cuando se usen):
+#   análisis y gráficas (Mauro): matplotlib, pandas, scipy
+#   adaptador (Katherine): websockets
