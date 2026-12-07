@@ -47,7 +47,11 @@ Una entrada por iteración: hipótesis antes de lanzar, resultado e interpretaci
 - `tune_optuna.py` (TPE + MedianPruner, 5 tramos de 100k, semillas 0–1, mapas de ajuste 20.000–20.049) y `run_matrix.py` (salta lo terminado).
 - Mock: CartPole-v1 (`--level cartpole`) hasta que exista el entorno. Evaluación provisional con las columnas de C5 hasta que exista `evaluate.py`.
 
-**Resultado.** 20 tests nuevos en `tests/train/` (54 en total, en verde). `make smoke` (PPO, 50k pasos en CartPole) llega al 100 % de éxito en las dos últimas evaluaciones, a unos 1.800 pasos/s con 8 entornos en CPU.
+**Resultado.** 20 tests nuevos en `tests/train/` (54 en total, en verde en Linux y en el Mac de Alberto con Python 3.14.7, en 4,6 s). `./setup.sh --tests` funciona desde cero en macOS. Medido en el Mac de Alberto:
+- `make smoke` (PPO, 50k pasos en CartPole, 8 entornos): **7.712 pasos/s**; 100 % de éxito en las evaluaciones de 40k y 50k, tasa de éxito final (media de las 3 últimas) del 93,3 %. A los 20k pasos bajó al 0 %: oscilación normal de PPO al principio en CartPole.
+- `make bench` (simulador, un proceso): v0 20.509, v1 20.176, v2 20.377 y v3 19.335 pasos/s, unas 4 veces el objetivo de 5.000.
+
+**Estimación de tiempos (a confirmar con la primera ejecución real en v0).** Con el entorno real PPO irá más lento que en CartPole porque hay que construir la observación; suponiendo 3.000–5.000 pasos/s: Optuna (20 trials × 2 semillas × 500k ≈ 20M pasos, menos con el pruner) tarda 1–2 h, y el reentreno de PPO por defecto y ajustado (2 × 5 × 2M = 20M pasos) otras 1–2 h. Cabe sin problema antes de la entrega.
 
 **Decisiones.**
 - La evaluación se programa con los pasos totales (`num_timesteps`), no con llamadas al VecEnv: con 8 entornos, el `EvalCallback` de SB3 necesitaría `eval_freq = 25_000 // 8`.
