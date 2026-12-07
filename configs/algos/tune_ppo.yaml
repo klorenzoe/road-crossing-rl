@@ -1,0 +1,16 @@
+# Estudio de Optuna para PPO (sección 5 y 9 del diseño). Lo usa tune_optuna.py.
+base: ppo                 # parte de configs/algos/ppo.yaml y cambia lo de "space"
+level: v3
+n_trials: 20
+chunks: 5                 # 5 tramos ...
+chunk_steps: 100000       # ... de 100k pasos: tras cada tramo se informa al pruner
+seeds: [0, 1]             # semillas "baratas" de ajuste; las de reporte (100-104) no se tocan
+eval_map_seeds: [20000, 20050]   # mapas de ajuste: distintos de los de reporte (10000-10049)
+sampler_seed: 0
+pruner: {n_startup_trials: 5, n_warmup_steps: 1}
+space:
+  learning_rate: {type: float, low: 1.0e-5, high: 1.0e-3, log: true}
+  n_steps: {type: categorical, choices: [128, 256, 512]}
+  gamma: {type: float, low: 0.97, high: 0.999}
+  ent_coef: {type: float, low: 1.0e-8, high: 1.0e-2, log: true}
+  n_epochs: {type: categorical, choices: [5, 10, 20]}
