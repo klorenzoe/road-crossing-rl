@@ -1,0 +1,20 @@
+# DQN (línea de Mauro), valores de la sección 5 del diseño.
+# n_envs lo decide Mauro: con 1 entorno es el DQN "clásico" (train_freq cuenta
+# pasos de ese entorno); con más entornos se recoge más rápido pero cambia la
+# relación entre recogida y actualizaciones.
+name: dqn
+algo: dqn
+n_envs: 1
+policy: MlpPolicy
+hyperparams:
+  learning_rate: 1.0e-4
+  buffer_size: 100000
+  learning_starts: 10000
+  batch_size: 128
+  train_freq: 4
+  target_update_interval: 1000
+  exploration_fraction: 0.2
+  exploration_final_eps: 0.05
+  gamma: 0.99
+  policy_kwargs:
+    net_arch: [256, 256]

@@ -33,3 +33,25 @@ Una entrada por iteración: hipótesis antes de lanzar, resultado e interpretaci
 - Trenes y ríos en `sim/` (fase 2). `CrossingSim` se niega a arrancar si están activados.
 - El test de punta a punta con el adaptador WebSocket (sección 8) llega con el adaptador.
 - Preparar `sim/` para varios jugadores (fase 3): el jugador ya está aislado en unos pocos atributos, pero todavía no es una lista.
+
+---
+
+## 2026-12-07 · Infraestructura de entrenamiento (Alberto)
+
+**Objetivo.** Que un clon limpio + `./setup.sh` + `make train` funcione, y que todas las líneas de RL escriban sus ejecuciones igual (contratos C4 y C5), sin esperar a `RoadCrossingEnv` ni a `evaluate.py`.
+
+**Qué se hizo.**
+- `requirements.txt` con versiones fijadas y `setup.sh` (venv, instalación, imports y una prueba rápida).
+- `train.py --algo --level --seed --steps`: 8 entornos con `SubprocVecEnv` (arranque *spawn*, válido en macOS), evaluación cada 25k pasos totales en los mapas 10.000–10.049 y salida en `runs/<versión>/<algo>/seed_<n>/`.
+- `configs/algos/` con los hiperparámetros de la sección 5 (PPO, MaskablePPO, DQN) y el espacio de Optuna.
+- `tune_optuna.py` (TPE + MedianPruner, 5 tramos de 100k, semillas 0–1, mapas de ajuste 20.000–20.049) y `run_matrix.py` (salta lo terminado).
+- Mock: CartPole-v1 (`--level cartpole`) hasta que exista el entorno. Evaluación provisional con las columnas de C5 hasta que exista `evaluate.py`.
+
+**Resultado.** 20 tests nuevos en `tests/train/` (54 en total, en verde). `make smoke` (PPO, 50k pasos en CartPole) llega al 100 % de éxito en las dos últimas evaluaciones, a unos 1.800 pasos/s con 8 entornos en CPU.
+
+**Decisiones.**
+- La evaluación se programa con los pasos totales (`num_timesteps`), no con llamadas al VecEnv: con 8 entornos, el `EvalCallback` de SB3 necesitaría `eval_freq = 25_000 // 8`.
+- Optuna optimiza la tasa de éxito (nunca el retorno) en mapas distintos de los de reporte, para no ajustar sobre ellos.
+- Los mejores hiperparámetros van a `ppo_tuned.yaml` y no sobrescriben `ppo.yaml`, porque el informe compara los dos.
+
+**Pendiente.** Conectar `RoadCrossingEnv` (I2) y `evaluate.py` (I3); lanzar Optuna en v3 y el reentreno con 100–104.
