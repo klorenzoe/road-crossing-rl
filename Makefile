@@ -11,7 +11,7 @@ ALGOS  ?= ppo
 LEVELS ?= v3
 SEEDS  ?= 100-104
 
-.PHONY: help setup test parity traces bench serve smoke train eval tune matrix ppo-report tb demo
+.PHONY: help setup test parity traces bench check-env serve smoke train eval tune matrix ppo-report tb demo
 
 help:          ## Muestra esta ayuda
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-12s %s\n", $$1, $$2}'
@@ -32,6 +32,9 @@ traces:        ## Regenera las trazas de referencia con Node (tras cambiar core.
 
 bench:         ## Velocidad del simulador (objetivo: > 5.000 pasos/s por proceso)
 	$(PYTHON) tools/bench_sim.py
+
+check-env:     ## check_env (SB3 + Gymnasium) de RoadCrossingEnv en todos los niveles
+	$(PYTHON) tools/check_envs.py
 
 serve:         ## Juego en http://127.0.0.1:8000 (repeticiones: ?replay=replays/demo_v1.json)
 	cd environment_JS && python3 -m http.server 8000 --bind 127.0.0.1
