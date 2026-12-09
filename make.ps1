@@ -80,6 +80,7 @@ $Help = [ordered]@{
     'parity'     = 'Tests de paridad JS (core.js) frente a Python (sim/)'
     'traces'     = 'Regenera las trazas de referencia con Node (tras cambiar core.js)'
     'bench'      = 'Velocidad del simulador (objetivo: > 5.000 pasos/s por proceso)'
+    'check-env'  = 'check_env (SB3 + Gymnasium) de RoadCrossingEnv en todos los niveles'
     'serve'      = 'Juego en http://127.0.0.1:8000 (repeticiones: ?replay=replays/demo_v1.json)'
     'smoke'      = 'Entrena PPO 50k pasos en CartPole (comprueba la infraestructura)'
     'train'      = 'Entrena: .\make.ps1 train ALGO=ppo LEVEL=v0 SEED=0 [STEPS=50000]'
@@ -101,6 +102,7 @@ switch ($Target) {
     'parity' { Invoke-Py @('-m', 'pytest', 'tests/parity', '-q') }
     'traces' { Invoke-Py @('tools/gen_parity.py') }
     'bench'  { Invoke-Py @('tools/bench_sim.py') }
+    'check-env' { Invoke-Py @('tools/check_envs.py') }
     'serve'  { Start-GameServer; exit $LASTEXITCODE }
     'smoke'  {
         Invoke-Py @('train.py', '--algo', 'ppo', '--level', 'cartpole', '--seed', '0', '--steps', '50000',
