@@ -21,6 +21,22 @@ Proyecto de aprendizaje por refuerzo en Python donde un agente aprende a cruzar 
 source .venv/bin/activate
 ```
 
+### Windows
+
+`setup.sh` no funciona en Windows: PowerShell no ejecuta scripts `.sh` y, en Windows, el Python del entorno está en `.venv\Scripts\` y no en `.venv/bin/`. En su lugar, desde PowerShell en la raíz del repo:
+
+```powershell
+.\setup.ps1              # crea .venv\, instala requirements.txt y hace la misma prueba rápida
+.\setup.ps1 -Tests       # además pasa todos los tests
+.\setup.ps1 -Recreate    # borra .venv\ y lo crea de nuevo (p. ej. si se creó con otro Python)
+.\setup.ps1 -Python C:\Python312\python.exe   # elegir el intérprete
+.\.venv\Scripts\Activate.ps1
+```
+
+- Si PowerShell no deja ejecutar scripts, lánzalo con `powershell -ExecutionPolicy Bypass -File .\setup.ps1`.
+- Hace falta Python 3.12 o superior (numpy 2.5.5 lo exige). El script busca primero `py -3.12`, porque el `python` de Anaconda suele ser 3.11; si conda está activo (`(base)` en el prompt), haz `conda deactivate` antes de activar `.venv`.
+- En Windows no hay `make`. En su lugar está `make.ps1`, con los mismos objetivos y variables que el `Makefile`: en todos los comandos de este README basta con cambiar `make` por `.\make.ps1`. Usa `.venv\Scripts\python.exe` si existe, así que no hace falta activar el entorno.
+
 ## Uso
 
 ```bash
@@ -30,6 +46,15 @@ make bench       # velocidad del simulador (objetivo: > 5.000 pasos/s)
 make traces      # regenera las trazas de referencia con Node (tras cambiar core.js)
 make serve       # juego en http://127.0.0.1:8000
 make help        # todos los objetivos
+```
+
+```powershell
+.\make.ps1 test        # todos los tests
+.\make.ps1 parity      # solo los tests de paridad JS frente a Python
+.\make.ps1 bench       # velocidad del simulador (objetivo: > 5.000 pasos/s)
+.\make.ps1 traces      # regenera las trazas de referencia con Node (tras cambiar core.js)
+.\make.ps1 serve       # juego en http://127.0.0.1:8000
+.\make.ps1 help        # todos los objetivos
 ```
 
 ## Entrenar y evaluar
@@ -43,6 +68,16 @@ make matrix ALGOS="ppo dqn" LEVELS=v3 SEEDS=100-104
 make tune                                    # Optuna para PPO en v3 (20 trials)
 make ppo-report                              # PPO por defecto frente a ajustado, semillas 100-104
 make tb                                      # TensorBoard
+```
+```powershell
+.\make.ps1 smoke                                   # PPO 50k pasos en CartPole: comprueba la infraestructura
+.\make.ps1 train ALGO=ppo LEVEL=v0 SEED=0          # = python train.py --algo ppo --level v0 --seed 0
+.\make.ps1 train ALGO=ppo LEVEL=v3 SEED=0 STEPS=50000
+.\make.ps1 eval RUN=runs/v3/ppo/seed_100           # 50 mapas fijos, política determinista
+.\make.ps1 matrix ALGOS="ppo dqn" LEVELS=v3 SEEDS=100-104
+.\make.ps1 tune                                    # Optuna para PPO en v3 (20 trials)
+.\make.ps1 ppo-report                              # PPO por defecto frente a ajustado, semillas 100-104
+.\make.ps1 tb                                      # TensorBoard
 ```
 
 - `--algo` es un archivo de `configs/algos/` (`ppo`, `ppo_tuned`, `maskable_ppo`, `dqn`). La clase de SB3 sale de su campo `algo`.
