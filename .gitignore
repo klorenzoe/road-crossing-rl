@@ -34,3 +34,4 @@ videos/
 .vscode/
 .idea/
 .DS_Store
+.claude/
