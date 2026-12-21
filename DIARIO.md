@@ -59,3 +59,27 @@ Una entrada por iteración: hipótesis antes de lanzar, resultado e interpretaci
 - Los mejores hiperparámetros van a `ppo_tuned.yaml` y no sobrescriben `ppo.yaml`, porque el informe compara los dos.
 
 **Pendiente.** Conectar `RoadCrossingEnv` (I2) y `evaluate.py` (I3); lanzar Optuna en v3 y el reentreno con 100–104.
+
+---
+
+## 2026-12-21 · Tests del entorno (#8, Xabi)
+
+**Objetivo.** Demostrar que `RoadCrossingEnv` es correcto antes del primer PPO de verdad (#9), con tests automáticos en lugar de las comprobaciones a mano de #7 (requisito R5, "primero valida el entorno").
+
+**Qué se hizo.**
+- `tests/env/test_road_crossing.py`, 52 tests del entorno completo. La observación y la recompensa como funciones ya estaban probadas en `test_obs.py` (#5) y `test_rewards.py` (#6), y no se duplican.
+- **check_env** de SB3 y Gymnasium en todos los niveles de `configs/levels/`, reutilizando `check_level` de #19.
+- **Contrato C1:** `gym.make("RoadCrossingVN-v0")` sin avisos; el nivel como nombre, ruta o `LevelConfig`; `obs_version`; claves y tipos exactos de `info`; render `ansi`.
+- **Semillas:** `reset(seed=s)` da el mismo mapa que `CrossingSim(cfg, s)`; misma semilla y mismas acciones → mismo episodio; semillas distintas → mapas distintos; `reset()` sin semilla es aleatorio pero reproducible.
+- **Recompensa vía `step()`:** se reconstruye en cada paso desde `info`; sin farming; 6,0 en un episodio con éxito (1,0 con la escasa); `v1` y `v1_sparse` solo se diferencian en los 0,1 por fila.
+- **Fin de episodio:** muerte por coche, camión y cámara; meta con `is_success`; truncado exacto en el paso 300 sin penalización; si coinciden meta y límite gana `terminated`; `RuntimeError` en `step()` sin `reset()`.
+- **Máscara:** `action_masks()` = `info["action_mask"]` = `sim.valid_actions()`; una acción enmascarada no mueve al jugador; fila −1, bordes del tablero y árbol delante (también bloqueado en la observación).
+
+**Resultado.** 155 tests en verde (103 + 52) en 19 s con `make test`; los de `test_road_crossing.py` tardan 4 s. `make check-env` OK en los 5 niveles.
+
+**Lo que aprendimos.**
+- **Los tests detectan errores de verdad.** Se rompió el entorno a propósito (mutaciones) de seis formas: truncar un paso tarde, marcar `truncated` aunque haya terminado, quitar el `RuntimeError`, máscara siempre `True`, semilla desplazada y una clave de más en `info`. Todas hacen fallar al menos un test.
+- **Semillas de referencia** en v0 con "siempre adelante": la 3 se atasca ante un árbol en la fila 1 (trunca a 300 sin moverse), la 2 muere por un coche y la 10 por un camión en el primer salto. En v3, quedarse quieto muere por la cámara en el paso 52. Si un cambio en `sim/` las invalida, el test falla con un mensaje que lo dice.
+- **Al morir, la máscara solo deja "quieto"**: el simulador no acepta movimientos con el juego terminado.
+
+**Pendiente.** #9: PPO de 50k pasos en v0 con `train.py` y avisar al equipo de que I2 está listo.
