@@ -10,6 +10,14 @@ Instrucciones para Claude Code en este repo. El README explica el proyecto y los
 - No reescribas historia que ya esté en GitHub (`git push --force`, `rebase` de ramas compartidas, `filter-branch`) sin que lo pida el usuario de forma explícita.
 - Haz commit o push solo cuando el usuario lo pida.
 
+## DIARIO.md
+
+- Cada avance (un issue cerrado, un experimento, un cambio del entorno, del MDP o de la infraestructura) lleva su entrada en `DIARIO.md` **en el mismo PR**. Un PR que solo toca documentación o formato no la necesita.
+- Entradas nuevas al final, separadas con `---`, con el título `## AAAA-MM-DD · tema (#issue, autor)` y los apartados de las que ya hay: **Objetivo**, **Qué se hizo**, **Resultado** (con cifras: tests, tiempos, tasas de éxito) y **Lo que aprendimos** / **Decisiones** / **Pendiente** si los hay.
+- En los experimentos, la **hipótesis se escribe antes de lanzarlos**, y el resultado y la interpretación después. Las comparaciones van por tasa de éxito y fila máxima, nunca por retorno.
+- No reescribas entradas de otros; si algo ha cambiado, añade una entrada nueva que lo diga.
+- Si la tarea es de alguien con hoja propia en `docs/` (p. ej. `docs/tareas_xabi.md`), actualiza también su estado.
+
 ## Comandos
 
 - Linux/macOS: `make <objetivo>`. Windows: `.\make.ps1 <objetivo>` (mismos objetivos). `make help` los lista.
