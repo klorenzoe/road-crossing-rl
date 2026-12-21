@@ -83,3 +83,78 @@ Una entrada por iteración: hipótesis antes de lanzar, resultado e interpretaci
 - **Al morir, la máscara solo deja "quieto"**: el simulador no acepta movimientos con el juego terminado.
 
 **Pendiente.** #9: PPO de 50k pasos en v0 con `train.py` y avisar al equipo de que I2 está listo.
+
+---
+
+## 2026-12-21 · I2: primer PPO en v0 (#9, Xabi)
+
+**Objetivo.** Cerrar el punto de integración I2: `RoadCrossingEnv` + `train.py`, con PPO 50k pasos en v0, 8 `SubprocVecEnv` y la carpeta C4 completa. Además, medir los pasos/s reales y explicar por qué en #7 salieron ~860 pasos/s cuando la estimación del 7 dic era de 3.000–5.000. Y confirmar que MaskablePPO (máscara) y DQN (espacio de acciones) encajan con el entorno.
+
+**Hipótesis (escrita antes de lanzar).**
+- **Velocidad de punta a punta** (`train.py`, 8 Subproc, con las evaluaciones dentro): 800–1.000 pasos/s, como en #7. En ningún caso por encima de 3.000.
+- **Dónde se va el tiempo:** el entorno solo (simulador + `sim.state()` + `build_obs`) irá bastante por debajo de los ~20.000 pasos/s de `make bench`, en torno a 5.000–8.000. Aun así, el cuello de botella no será el entorno: las actualizaciones de PPO (80 pasos de gradiente por cada rollout de 2.048) y las evaluaciones (50 mapas, `predict` de uno en uno) se llevarán la mayor parte. `SubprocVecEnv` con *spawn* en Windows ganará poco o nada frente a `DummyVecEnv`.
+- **Aprendizaje** (v0, 50k pasos, semilla 0): tasa de éxito del 0–10 % en los 50 mapas de evaluación y fila máxima media de 5–15 (la meta está en la fila 50), por encima de una política aleatoria. Con 50k pasos esto es un smoke test, no un resultado.
+
+**Qué se hizo.**
+- Ejecución oficial: `.\make.ps1 train ALGO=ppo LEVEL=v0 SEED=0 STEPS=50000` (`ppo.yaml`, 8 `SubprocVecEnv`), en Windows 11 con un Intel de 12 hilos, Python 3.12.6, torch 2.15 CPU y SB3 2.9.2.
+- Comprobación de la carpeta C4 `runs/v0/ppo/seed_0/`: `model.zip`, `config.json`, `meta.json` (`obs_version = "grid-7x17x3+4-v1"`, `n_actions = 5`, `total_steps = 51.200`) y `eval.csv` con las columnas C5 y filas en 25k y 50k. `PPO.load` carga el modelo y predice sobre una observación de v0.
+- `tools/bench_train.py` (nuevo) descompone la velocidad sin tocar `train.py` ni `training/`: (A) un entorno en un proceso, por capas; (B) 8 entornos Dummy frente a Subproc; (C) PPO sin evaluación, separando recogida y actualización, con 10 hilos de torch (el valor por defecto) y con 1; (D) una evaluación del callback.
+- La misma ejecución con `--no-subproc`, en una carpeta aparte, para comparar de punta a punta.
+- MaskablePPO (5k pasos) y DQN (15k pasos, más que sus `learning_starts` de 10k) en v0 con `train.py`, y una comprobación de la máscara sobre el modelo MaskablePPO.
+- Para comparar el aprendizaje: política aleatoria uniforme, aleatoria con las probabilidades de `bench_sim`, «siempre adelante» y el PPO entrenado, todas en los 50 mapas de evaluación.
+
+**Resultado: velocidad.** Lo que da `train.py` de punta a punta: **795 pasos/s** (64,4 s para 51.200 pasos) con Subproc y 628 pasos/s con `--no-subproc`. Coincide con los ~860 de #7. Desglose (`tools/bench_train.py`, 50k pasos por medida):
+
+| Medida | pasos/s |
+|---|---:|
+| A · `sim.step` solo (`make bench` en esta máquina: 11.406 en v0) | 10.677 |
+| A · + `sim.state()` (JSON C2) | 9.135 |
+| A · + `build_obs` | 4.010 |
+| A · `RoadCrossingEnv.step` completo | 4.172 |
+| B · 8 entornos, `DummyVecEnv`, acciones aleatorias | 3.537 |
+| B · 8 entornos, `SubprocVecEnv` (spawn), acciones aleatorias (arranque aparte: 4,1 s) | 5.235 |
+| C · PPO sin evaluación, Subproc, 10 hilos de torch | 1.486 |
+| C · PPO sin evaluación, Subproc, **1 hilo** de torch | **1.846** |
+| C · PPO sin evaluación, Dummy, 10 hilos | 930 |
+| C · PPO sin evaluación, Dummy, 1 hilo | 1.470 |
+| D · evaluación (50 mapas, `predict` de uno en uno) | 924 |
+
+- Por paso del entorno: simulador 94 µs, `sim.state()` 16 µs y **`build_obs` 140 µs**. La observación cuesta más que el propio simulador.
+- En C (Subproc, 10 hilos) el tiempo se reparte a medias: recogida 51 % y actualización de PPO 49 %.
+- En la ejecución oficial, las dos evaluaciones tardaron 13,6 s y 13,4 s: **27 s de 64 s (42 %)**. Sin ellas, `train.py` habría ido a ~1.370 pasos/s, en línea con C.
+
+**Resultado: aprendizaje** (50 mapas de evaluación 10.000–10.049, política determinista salvo donde se indica):
+
+| Política | Éxito | Fila máxima media | Fin del episodio |
+|---|---:|---:|---|
+| Aleatoria uniforme | 0 % | 1,44 | 50 muertes |
+| Aleatoria (probabilidades de `bench_sim`) | 0 % | 2,06 | 50 muertes |
+| Siempre adelante | 0 % | 1,68 | 42 muertes, 8 timeouts |
+| PPO 25k (`eval.csv`) | 0 % | 1,44 | 76 % timeout |
+| PPO 50k (`eval.csv`) | 0 % | 1,72 | 82 % timeout |
+| PPO final (51.200 pasos) | 0 % | 2,10 | 37 timeouts, 13 muertes |
+| PPO final, estocástica | 0 % | 3,22 | 25 timeouts, 25 muertes |
+
+La política determinista elige «atrás» en el 53 % de los pasos. En la fila 0 esa acción equivale a quedarse quieto.
+
+**Resultado: MaskablePPO y DQN.** Las dos terminan sin error con 8 Subproc (MaskablePPO) y 1 entorno (DQN), y escriben la carpeta C4 con `obs_version` y `n_actions = 5` correctos. DQN carga con observación (361,), `Discrete(5)` y una red Q de 5 salidas. MaskablePPO, en 20 episodios de v0 (601 estados, el 76 % con alguna acción inválida), **nunca elige una acción enmascarada** ni en modo determinista ni en estocástico. El mismo modelo sin máscara habría elegido 135 acciones inválidas. Velocidad de punta a punta con 10 mapas de evaluación: 721 pasos/s (MaskablePPO) y 692 pasos/s (DQN).
+
+**Interpretación.**
+- **Velocidad: la hipótesis se cumple (795 pasos/s).** La diferencia con la estimación de 3.000–5.000 no tiene una sola causa: se suman cuatro.
+  1. **El entorno va a ~4.200 pasos/s por proceso, no a 20.000.** Esta CPU corre el simulador a la mitad que el Mac de Alberto (11k frente a 20k), y `build_obs` más que duplica el coste del paso. Me equivoqué al suponer 5–8k.
+  2. **`SubprocVecEnv` con *spawn* en Windows escala poco**: 8 procesos dan 5.235 pasos/s, solo 1,25 veces uno. La comunicación entre procesos (obs de 361 floats + `info` con la máscara en cada paso) se come casi toda la ganancia. Aun así, gana a `DummyVecEnv` (5.235 frente a 3.537), al contrario de lo que esperaba.
+  3. **La actualización de PPO** (80 pasos de gradiente por cada 2.048 transiciones) se lleva la mitad del tiempo de entrenamiento.
+  4. **La evaluación cuesta casi tanto como entrenar**: ~13,5 s por evaluación frente a ~17 s para los 25k pasos de entrenamiento que hay entre dos. Con una política que sobrevive (~255 pasos por episodio), los 50 mapas son ~12.800 pasos jugados uno a uno.
+  - Además, torch usa por defecto 10 hilos para lotes de 8 observaciones y compite con los 8 procesos: con 1 hilo, PPO va un 24 % más rápido (Subproc) y un 58 % más rápido (Dummy).
+  - En CartPole (7.712 pasos/s) nada de esto pesaba: el entorno es trivial y la evaluación muy corta.
+- **Aprendizaje: la hipótesis no se cumple.** Con 50k pasos, PPO no supera a las políticas de referencia en éxito (0 % todas) y apenas en fila máxima (2,10 frente a 1,44–2,06). Lo que ha aprendido es a **no morir**: en v0 no hay cámara, así que quedarse en la fila 0 es 100 % seguro, y con `step: 0.0` no cuesta nada. Moverse arriesga un −1 a cambio de +0,1 por fila. Es un óptimo local esperable a 50k pasos (el presupuesto de v0 es 1M), pero hay que vigilarlo en #12.
+
+**Tiempos para las líneas de RL** (esta máquina, `ppo.yaml`, evaluación cada 25k): a ~800 pasos/s, **1M pasos ≈ 21 min y 2M ≈ 42 min** por semilla. Los 20M de Optuna o del reentreno de PPO serían ~7 h en lugar de 1–2 h, o ~3 h si se aplican las propuestas de abajo. En el Mac de Alberto el simulador va el doble de rápido, así que conviene repetir allí la medida con `python tools/bench_train.py`.
+
+**Pendiente.**
+- **Propuestas para Alberto** (es su código; no se han aplicado):
+  - `torch.set_num_threads(1)` en `train.py` (o una opción `--threads`): +24 % medido.
+  - Una evaluación más barata para ejecuciones largas: jugar los 50 mapas en un VecEnv con `predict` por lotes, o evaluar cada 50k en lugar de cada 25k.
+- **Mío (entorno):** optimizar `build_obs` (140 µs por paso; p. ej. construir la rejilla directamente desde `CrossingSim`, sin pasar por el dict C2, y dejar `build_obs(raw_state)` para el adaptador con un test de igualdad). Ganaría como mucho un 10–15 % con Subproc, porque el entorno ya no es el cuello de botella principal.
+- **#12 (PPO en v0):** si a 1M pasos sigue quedándose quieto (muchos timeouts, fila máxima baja), probar una penalización por paso pequeña en v0 o documentarlo como resultado del diseño del MDP. Mirar `timeout` en `eval.csv` además de éxito y fila máxima.
+- Avisar al equipo de que I2 está listo (comentario en #9).
