@@ -12,8 +12,9 @@ Estado a 21 dic 2026:
 - ✅ **#6 hecho**: `envs/rewards.py` + `v1_sparse.yaml` fusionados en `main` (PR [#17](https://github.com/klorenzoe/road-crossing-rl/pull/17)).
 - ✅ **#7 hecho**: `envs/road_crossing.py` (`RoadCrossingEnv`) fusionado en `main` (PR [#18](https://github.com/klorenzoe/road-crossing-rl/pull/18)). `check_env` (SB3 y Gymnasium) pasa en v0–v3 y `train.py --algo ppo --level v0 --steps 50000` termina sin error (1 min, ~860 pasos/s). MaskablePPO también arranca.
 - ✅ **#19 hecho**: `.\make.ps1 check-env` (`tools/check_envs.py`) pasa `check_env` de SB3 y Gymnasium en todos los YAML de `configs/levels/` (5 niveles, ~3 s) fusionado en `main` (PR [#20](https://github.com/klorenzoe/road-crossing-rl/pull/20)).
-- 🔄 **#8 en revisión**: PR [#22](https://github.com/klorenzoe/road-crossing-rl/pull/22), pendiente de merge. `tests/env/test_road_crossing.py`, 52 tests del entorno completo (check_env, C1, semillas, recompensa vía `step`, fin de episodio, máscara). `make test`: 155 en verde (19 s). Obs y recompensa a nivel de función ya estaban en `test_obs.py`/`test_rewards.py`. Entrada en `DIARIO.md` (21 dic).
-- ⏭️ **Siguiente: #9.** Con #7 en `main`, Alberto y Mauro ya pueden usar `train.py` con v0–v3. El aviso formal de I2 llega con #9.
+- ✅ **#8 hecho**: fusionado en `main` (PR [#22](https://github.com/klorenzoe/road-crossing-rl/pull/22)). `tests/env/test_road_crossing.py`, 52 tests del entorno completo (check_env, C1, semillas, recompensa vía `step`, fin de episodio, máscara). `make test`: 155 en verde (19 s). Obs y recompensa a nivel de función ya estaban en `test_obs.py`/`test_rewards.py`. Entrada en `DIARIO.md` (21 dic).
+- 🔄 **#9 en revisión**: PR [#23](https://github.com/klorenzoe/road-crossing-rl/pull/23). PPO 50k en v0 con 8 Subproc: termina y la carpeta C4 está completa (`obs_version` correcto, `eval.csv` C5). **795 pasos/s** de punta a punta; el desglose con `tools/bench_train.py` está en `DIARIO.md` (21 dic): entorno ~4.200 pasos/s por proceso (`build_obs` 140 µs por paso), Subproc ×1,25, PPO update ~50 % y evaluación 42 % del tiempo, y 1 hilo de torch da +24 %. Con 50k pasos, 0 % de éxito y fila máxima 1,7–2,1: aprende a quedarse quieto. MaskablePPO (máscara OK) y DQN arrancan. Falta publicar el aviso al equipo.
+- ⏭️ **Siguiente: #10** (baselines aleatoria y heurística).
 
 ---
 
@@ -29,8 +30,8 @@ Todos asignados a `xabierabadperez` en [klorenzoe/road-crossing-rl](https://gith
 | [#6](https://github.com/klorenzoe/road-crossing-rl/issues/6) | `envs/rewards.py`: progreso configurable + variante escasa | entorno | ~2 | — | ✅ PR [#17](https://github.com/klorenzoe/road-crossing-rl/pull/17) (merge) |
 | [#7](https://github.com/klorenzoe/road-crossing-rl/issues/7) | `envs/road_crossing.py`: `RoadCrossingEnv` + `action_masks()` + registro | entorno | ~4 | #5, #6 | ✅ PR [#18](https://github.com/klorenzoe/road-crossing-rl/pull/18) (merge) |
 | [#19](https://github.com/klorenzoe/road-crossing-rl/issues/19) | `make check-env`: `check_env` (SB3 + Gymnasium) en todos los niveles con un comando | entorno | ~1 | #7 | ✅ PR [#20](https://github.com/klorenzoe/road-crossing-rl/pull/20) (merge) |
-| [#8](https://github.com/klorenzoe/road-crossing-rl/issues/8) | `tests/env`: `check_env`, obs, recompensa, máscara, determinismo | entorno | ~3 | #7 (reutiliza #19) | 🔄 PR [#22](https://github.com/klorenzoe/road-crossing-rl/pull/22) (en revisión) |
-| [#9](https://github.com/klorenzoe/road-crossing-rl/issues/9) | I2: PPO de 50k pasos en v0 con `train.py` → avisar al equipo | experimento | ~1 | #7, #8 | ⏭️ siguiente |
+| [#8](https://github.com/klorenzoe/road-crossing-rl/issues/8) | `tests/env`: `check_env`, obs, recompensa, máscara, determinismo | entorno | ~3 | #7 (reutiliza #19) | ✅ PR [#22](https://github.com/klorenzoe/road-crossing-rl/pull/22) (merge) |
+| [#9](https://github.com/klorenzoe/road-crossing-rl/issues/9) | I2: PPO de 50k pasos en v0 con `train.py` → avisar al equipo | experimento | ~1 | #7, #8 | 🔄 PR [#23](https://github.com/klorenzoe/road-crossing-rl/pull/23) (en revisión) |
 
 ### Milestone «Entrega 11 ene 2027»
 
@@ -50,7 +51,7 @@ Todos asignados a `xabierabadperez` en [klorenzoe/road-crossing-rl](https://gith
 ## Orden recomendado
 
 1. ~~**#5 y #6 en paralelo**~~ ✅ hechos.
-2. ~~**#7**~~ ✅ → ~~**#19**~~ ✅ → ~~**#8**~~ 🔄 → **#9**. En #8, el test `check_env` es `assert check_level(nivel) == {"SB3": None, "Gymnasium": None}` (de `tools.check_envs`) parametrizado sobre `all_levels()`. Además, convertir en tests la verificación manual de #7: semilla directa, `RuntimeError`, truncado a 300 y máscara. En cuanto #9 esté hecho, avisar a Alberto, Mauro y Katherine: sus líneas arrancan ahí.
+2. ~~**#7**~~ ✅ → ~~**#19**~~ ✅ → ~~**#8**~~ ✅ → **#9** 🔄. En #8, el test `check_env` es `assert check_level(nivel) == {"SB3": None, "Gymnasium": None}` (de `tools.check_envs`) parametrizado sobre `all_levels()`. Además, convertir en tests la verificación manual de #7: semilla directa, `RuntimeError`, truncado a 300 y máscara. En cuanto #9 esté hecho, avisar a Alberto, Mauro y Katherine: sus líneas arrancan ahí.
 3. **#10** (la heurística también te sirve para comprobar que la observación tiene información suficiente).
 4. **#11** — ajustar `max_steps` *antes* de que nadie lance ejecuciones de reporte.
 5. **#12** empezando por v0; no pasar a la versión siguiente sin superar a la heurística (o documentar por qué).
