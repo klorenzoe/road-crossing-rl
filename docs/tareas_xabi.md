@@ -1,0 +1,94 @@
+# Tareas de Xabi · Road Crossing RL
+
+Hoja de trabajo personal. Fuente: [`docs/diseno_proyecto.html`](diseno_proyecto.html) (versión del 2 dic 2026), secciones 4, 5, 9 y 10.
+**Rol:** entorno + diseño del MDP. **Línea de RL:** PPO por versión (v0–v3) y ablación de la recompensa.
+
+Estado a 21 dic 2026:
+
+- ✅ **Fase 0 terminada** (port a Python + paridad bit a bit; ver DIARIO.md 2026-12-02). Ya no hace falta el `MockSim`: `sim/` existe.
+- ✅ `configs/levels/v0–v3.yaml` ya existen (con `episode` y `reward`).
+- ✅ La infraestructura de Alberto (`train.py`, `run_matrix.py`, `tune_optuna.py`) está hecha y **espera a `envs/road_crossing.py`**.
+- ✅ **#5 hecho**: `envs/obs.py` fusionado en `main` (PR #16).
+- ✅ **#6 hecho**: `envs/rewards.py` + `v1_sparse.yaml` fusionados en `main` (PR [#17](https://github.com/klorenzoe/road-crossing-rl/pull/17)).
+- ✅ **#7 hecho**: `envs/road_crossing.py` (`RoadCrossingEnv`) fusionado en `main` (PR [#18](https://github.com/klorenzoe/road-crossing-rl/pull/18)). `check_env` (SB3 y Gymnasium) pasa en v0–v3 y `train.py --algo ppo --level v0 --steps 50000` termina sin error (1 min, ~860 pasos/s). MaskablePPO también arranca.
+- ✅ **#19 hecho**: `.\make.ps1 check-env` (`tools/check_envs.py`) pasa `check_env` de SB3 y Gymnasium en todos los YAML de `configs/levels/` (5 niveles, ~3 s) fusionado en `main` (PR [#20](https://github.com/klorenzoe/road-crossing-rl/pull/20)).
+- 🔄 **#8 en revisión**: PR [#22](https://github.com/klorenzoe/road-crossing-rl/pull/22), pendiente de merge. `tests/env/test_road_crossing.py`, 52 tests del entorno completo (check_env, C1, semillas, recompensa vía `step`, fin de episodio, máscara). `make test`: 155 en verde (19 s). Obs y recompensa a nivel de función ya estaban en `test_obs.py`/`test_rewards.py`. Entrada en `DIARIO.md` (21 dic).
+- ⏭️ **Siguiente: #9.** Con #7 en `main`, Alberto y Mauro ya pueden usar `train.py` con v0–v3. El aviso formal de I2 llega con #9.
+
+---
+
+## Issues
+
+Todos asignados a `xabierabadperez` en [klorenzoe/road-crossing-rl](https://github.com/klorenzoe/road-crossing-rl/issues?q=is%3Aissue+assignee%3Axabierabadperez).
+
+### Milestone «I2 · entorno v0 + smoke test» (urgente)
+
+| # | Tarea | Etiqueta | Horas | Depende de | Estado |
+|---|---|---|---|---|---|
+| [#5](https://github.com/klorenzoe/road-crossing-rl/issues/5) | `envs/obs.py`: rejilla 7×17×3 + 4 extras, `OBS_VERSION` | entorno | ~4 | — | ✅ PR #16 (merge) |
+| [#6](https://github.com/klorenzoe/road-crossing-rl/issues/6) | `envs/rewards.py`: progreso configurable + variante escasa | entorno | ~2 | — | ✅ PR [#17](https://github.com/klorenzoe/road-crossing-rl/pull/17) (merge) |
+| [#7](https://github.com/klorenzoe/road-crossing-rl/issues/7) | `envs/road_crossing.py`: `RoadCrossingEnv` + `action_masks()` + registro | entorno | ~4 | #5, #6 | ✅ PR [#18](https://github.com/klorenzoe/road-crossing-rl/pull/18) (merge) |
+| [#19](https://github.com/klorenzoe/road-crossing-rl/issues/19) | `make check-env`: `check_env` (SB3 + Gymnasium) en todos los niveles con un comando | entorno | ~1 | #7 | ✅ PR [#20](https://github.com/klorenzoe/road-crossing-rl/pull/20) (merge) |
+| [#8](https://github.com/klorenzoe/road-crossing-rl/issues/8) | `tests/env`: `check_env`, obs, recompensa, máscara, determinismo | entorno | ~3 | #7 (reutiliza #19) | 🔄 PR [#22](https://github.com/klorenzoe/road-crossing-rl/pull/22) (en revisión) |
+| [#9](https://github.com/klorenzoe/road-crossing-rl/issues/9) | I2: PPO de 50k pasos en v0 con `train.py` → avisar al equipo | experimento | ~1 | #7, #8 | ⏭️ siguiente |
+
+### Milestone «Entrega 11 ene 2027»
+
+| # | Tarea | Etiqueta | Horas | Depende de |
+|---|---|---|---|---|
+| [#10](https://github.com/klorenzoe/road-crossing-rl/issues/10) | `baselines/`: aleatoria y heurística (solo desde la observación) | baselines | ~4 | #5, #7 |
+| [#11](https://github.com/klorenzoe/road-crossing-rl/issues/11) | Cifras de baselines en v0–v3 (50 mapas) + ajuste de `max_steps` | baselines, experimento | ~2 | #10 (+ `evaluate.py` de Mauro) |
+| [#12](https://github.com/klorenzoe/road-crossing-rl/issues/12) | PPO por versión v0–v3, semillas 100–102 (v1: 100–104) | experimento | ~5 + cómputo | #9, #11 |
+| [#13](https://github.com/klorenzoe/road-crossing-rl/issues/13) | Ablación: recompensa escasa vs progreso (PPO, v1, 2×5) | experimento | ~4 + cómputo | #6, #12 |
+| [#14](https://github.com/klorenzoe/road-crossing-rl/issues/14) | Capítulo: diseño del MDP y coste por mecánica | informe | ~4 | #11, #12, #13 |
+| [#15](https://github.com/klorenzoe/road-crossing-rl/issues/15) | Compartidas: congelación I6, entrega, ensayo y defensa | informe | — | #14 + equipo |
+
+**Total ≈ 33 h** del reparto pendiente a 9 dic (más las ~10 h de la fase 0 ya hechas ≈ 42 h). Con #5, #6 y #7 hechos quedan **≈ 23 h**, más ~1 h de #19 (añadido el 9 dic) ≈ **24 h**.
+
+---
+
+## Orden recomendado
+
+1. ~~**#5 y #6 en paralelo**~~ ✅ hechos.
+2. ~~**#7**~~ ✅ → ~~**#19**~~ ✅ → ~~**#8**~~ 🔄 → **#9**. En #8, el test `check_env` es `assert check_level(nivel) == {"SB3": None, "Gymnasium": None}` (de `tools.check_envs`) parametrizado sobre `all_levels()`. Además, convertir en tests la verificación manual de #7: semilla directa, `RuntimeError`, truncado a 300 y máscara. En cuanto #9 esté hecho, avisar a Alberto, Mauro y Katherine: sus líneas arrancan ahí.
+3. **#10** (la heurística también te sirve para comprobar que la observación tiene información suficiente).
+4. **#11** — ajustar `max_steps` *antes* de que nadie lance ejecuciones de reporte.
+5. **#12** empezando por v0; no pasar a la versión siguiente sin superar a la heurística (o documentar por qué).
+6. **#13** en cuanto estén las ejecuciones de v1 con semillas 100–104.
+7. **#14** y **#15** en la última semana (dejar al menos una semana para gráficas, informe y ensayo).
+
+## Decisiones tomadas para mis tareas
+
+- **Semillas:** PPO por versión con 100–102. En v1 se lanzan 100–104: las 100–102 van a la tabla por versión y las cinco son el brazo «progreso» de la ablación. En v3 las ejecuciones se comparten con el «PPO por defecto» de Alberto (coordinar quién las lanza).
+- **Heurística:** solo usa el vector de observación (361 valores), nunca el estado crudo ni copias del simulador (`tools/action_policies.survivor_actions` hace trampa y no es una baseline).
+- **Comparaciones:** siempre por tasa de éxito y fila máxima, nunca por retorno.
+- **DIARIO.md:** hipótesis escrita *antes* de lanzar cada experimento (#12, #13), resultado e interpretación después.
+- **Recompensa (#6):** la fila nueva se paga aunque se muera en ese paso. Llegar a la meta y morir en el mismo paso **no** es éxito. `reward.step` se aplica también en el paso terminal y el truncado por `max_steps` no se penaliza. La variante escasa es `--level v1_sparse` (copia de v1 con `progress: 0.0`; un test vigila que no diverjan).
+- **Entorno (#7):**
+  - **Semilla directa.** `reset(seed=s)` usa el mapa de la semilla `s` exacta, el mismo que dan el juego del navegador y `tools/`. Sin semilla, el mapa sale de `self.np_random` (domain randomization, reproducible por semilla de algoritmo).
+  - **Fin de episodio.** `terminated` = muerte o `max_row ≥ target_row`. `truncated` = `max_steps` sin haber terminado (si coinciden gana `terminated`). Truncar no es éxito.
+  - **`step()` sin `reset()`.** Si el episodio ya ha terminado, lanza `RuntimeError` en vez de devolver pasos fantasma.
+  - **Registro.** Los IDs son `RoadCrossingV0-v0 … RoadCrossingV3-v0`: el nivel va en el nombre y `-v0` es la versión del entorno. Con `RoadCrossing-v0..v3`, como decía el issue, Gymnasium avisaba de «out of date» en cada `gym.make` de v0–v2. No se añade `TimeLimit`, porque el entorno ya trunca solo.
+  - **Comprobar el entorno (#19).** `.\make.ps1 check-env` solo comprueba la API genérica con `check_env`. El contrato C1 (claves de `info`, `obs_version`, semillas, máscara) se queda en los tests de #8. Los avisos de los checkers cuentan como fallo.
+  - **Tests (#8).** Semillas fijas de v0 con «siempre adelante»: 3 se atasca ante un árbol, 2 muere por coche, 10 por camión; en v3, quieto muere por cámara en el paso 52. Comprobado con mutaciones del entorno (truncado tarde, sin `RuntimeError`, máscara siempre `True`, semilla desplazada, clave extra en `info`): todas hacen fallar algún test.
+  - **Caso detectado.** Hay mapas en los que «siempre adelante» se queda atascado delante de un árbol y trunca a 300 pasos (5 de 20 en v0). Es correcto, pero la heurística de #10 tiene que saber esquivar árboles.
+
+## Contratos que mi código debe cumplir
+
+Lo que ya espera el código de los demás (`training/common.py`, `training/evaluation.py`):
+
+- `RoadCrossingEnv(level=...)` acepta `"v0"…"v3"`, la ruta a un YAML o un `LevelConfig`.
+- `reset(seed=s)` fija el mapa con esa semilla (la evaluación usa los mapas 10.000–10.049); sin semilla, mapa aleatorio en cada episodio.
+- `info` con `max_row`, `is_success`, `death_reason` (`"car"`, `"truck"`, `"camera"`), `action_mask`, `speed_multiplier`.
+- `action_masks()` para MaskablePPO; atributo `obs_version = "grid-7x17x3+4-v1"` (va a `meta.json` y lo comprueba el adaptador).
+- `envs/obs.py: build_obs(raw_state, cfg)` es pura y funciona solo con el JSON C2, porque Katherine la reutiliza en el adaptador.
+- ✅ Todo lo anterior lo cumple `envs/road_crossing.py` (#7). Además, `import envs` registra `RoadCrossingV0-v0 … V3-v0` para `gym.make`, `render_mode="ansi"` dibuja el estado con `sim/ascii.py` y el simulador queda accesible como `env.sim` (solo para depurar o testear, nunca para la heurística).
+- `envs/rewards.py` (para #7): `reward_weights(cfg)` una vez en `__init__`, y en cada `step`: `is_success(sim.max_row, events.dead, cfg)` y `compute_reward(events, success, weights)`. `info["is_success"]` debe salir de `is_success`.
+
+## Opcional: fase 2 (solo si la fase 1 termina antes)
+
+Sin issues por ahora. Lo que me tocaría por ser el responsable del entorno:
+
+- Canales nuevos en `obs.py` para trenes (fase del semáforo, tiempo hasta el paso) y troncos → nueva `OBS_VERSION`.
+- `configs/levels/l1.yaml … l5.yaml` a partir de `DIFFICULTY_LEVELS`.
+- Ayudar con el callback de curriculum que cambia la configuración en los 8 `VecEnv` (sección 6).
