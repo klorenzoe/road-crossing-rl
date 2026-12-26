@@ -15,6 +15,8 @@ sb3-contrib==2.9.2          # MaskablePPO
 optuna==5.1.0               # ajuste de PPO
 tensorboard==2.22.0         # curvas durante el entrenamiento
 
-# Pendiente de cada línea (añadir con versión fijada cuando se usen):
-#   análisis y gráficas (Mauro): matplotlib, pandas, scipy
+# Gráficas de análisis (Mauro)
+matplotlib==3.10.8
+
+# Pendiente de cada línea:
 #   adaptador (Katherine): websockets
