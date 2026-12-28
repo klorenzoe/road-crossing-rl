@@ -69,6 +69,10 @@ make eval RUN=runs/v3/ppo/seed_100           # 50 mapas fijos, política determi
 make matrix ALGOS="ppo dqn" LEVELS=v3 SEEDS=100-104
 make tune                                    # Optuna para PPO en v3 (20 trials)
 make ppo-report                              # PPO por defecto frente a ajustado, semillas 100-104
+make dqn-report                              # DQN en v3 con semillas 100-104
+make dqn-sensitivity                         # DQN: 3 valores × 2 semillas
+make stats                                   # IQM e IC 95 % por algoritmo
+make plots                                   # seis gráficas en analysis/plots/
 make tb                                      # TensorBoard
 ```
 ```powershell

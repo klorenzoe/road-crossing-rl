@@ -13,7 +13,7 @@ ALGOS  ?= ppo
 LEVELS ?= v3
 SEEDS  ?= 100-104
 
-.PHONY: help setup test parity traces bench check-env serve smoke train eval tune matrix ppo-report tb demo report
+.PHONY: help setup test parity traces bench check-env serve smoke train eval tune matrix ppo-report dqn-report dqn-sensitivity stats plots tb demo report
 
 help:          ## Muestra esta ayuda
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-12s %s\n", $$1, $$2}'
@@ -59,6 +59,18 @@ matrix:        ## Matriz de ejecuciones: make matrix ALGOS="ppo ppo_tuned" LEVEL
 
 ppo-report:    ## PPO por defecto frente a ajustado en v3, semillas 100-104 (2 × 5 ejecuciones)
 	$(PYTHON) run_matrix.py --algos ppo ppo_tuned --levels v3 --seeds 100-104
+
+dqn-report:    ## DQN en v3 con las cinco semillas reportadas
+	$(PYTHON) run_matrix.py --algos dqn --levels v3 --seeds 100-104
+
+dqn-sensitivity: ## Sensibilidad de exploration_fraction en DQN (3 × 2)
+	$(PYTHON) dqn_sensitivity.py
+
+stats:         ## Resume IQM e IC 95 % por algoritmo
+	$(PYTHON) -m analysis.stats --runs runs --output analysis/summary.json
+
+plots:         ## Regenera las seis gráficas a partir de runs/
+	$(PYTHON) -m analysis.plots --runs runs --output analysis/plots
 
 tb:            ## TensorBoard con todas las ejecuciones (http://localhost:6006)
 	$(PYTHON) -m tensorboard.main --logdir runs

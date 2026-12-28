@@ -182,6 +182,32 @@ La política determinista elige «atrás» en el 53 % de los pasos. En la fila 0
 
 ---
 
+## 2026-12-26 · evaluación y análisis de DQN (#sin issue, Mauro)
+
+**Objetivo.**
+Completar la parte asignada a Mauro: evaluación oficial en los 50 mapas fijos, estadísticas con IC bootstrap e IQM, generación de gráficas y matriz de sensibilidad de `exploration_fraction` para DQN.
+
+**Qué se hizo.**
+- Se añadió `evaluate.py` con `evaluate_model(model, level, map_seeds, deterministic=True)` y la salida C5.
+- Se creó `analysis/stats.py` para IC 95 % por bootstrap e IQM, y `analysis/plots.py` para las seis gráficas principales.
+- Se añadió `dqn_sensitivity.py` para lanzar 3 valores de `exploration_fraction` × 2 semillas en v3.
+- Se incorporaron objetivos `make dqn-report`, `make dqn-sensitivity`, `make stats` y `make plots`, además de pruebas específicas y documentación de uso.
+- Se añadió `matplotlib` a las dependencias y a la comprobación de `setup.sh`.
+
+**Resultado.**
+- Suite completa: **159 tests pasan** y 1 test de paridad Node se omite porque Node no está instalado.
+- Smoke test real de DQN en CartPole: modelo guardado, `eval.csv` escrito y `eval_final.json` generado.
+- Smoke test de estadísticas y gráficas: las seis imágenes PNG se generan con datos C4/C5 sintéticos.
+
+**Decisiones.**
+- La evaluación oficial usa `is_success`, `max_row`, `death_reason` y `truncated` del entorno, sin inferir éxito por el retorno.
+- Las gráficas se generan solo desde `runs/` y son compatibles con datos reales y sintéticos.
+
+**Pendiente.**
+- Lanzar las cinco semillas 100–104 de DQN en v3 y la matriz 3 × 2 de sensibilidad cuando se quiera gastar el presupuesto completo de cómputo.
+
+---
+
 ## 2026-12-28 · Esqueleto del informe en LaTeX (Katherine)
 
 **Objetivo.** Tener el informe final montado en LaTeX dentro del repo, con el contenido que ya conocemos y lo pendiente marcado, y que cualquiera del equipo (Mac o Windows) lo pueda compilar a PDF sin instalar una distribución de LaTeX.
