@@ -1,0 +1,68 @@
+Entrenando ppo (ppo) en v3, semilla 101, 2.000.000 pasos con 1 entornos → runs_full/v3/ppo/seed_101
+[eval] paso 100.000: Tasa de éxito: 0,0 % en 10 mapas · fila máxima media: 11,7 · retorno medio: 0,17 · duración media: 38 pasos (0,5 s)
+[eval] paso 200.000: Tasa de éxito: 0,0 % en 10 mapas · fila máxima media: 10,4 · retorno medio: 0,04 · duración media: 45 pasos (2,7 s)
+Traceback (most recent call last):
+  File "/home/rl/road-crossing-rl/train.py", line 224, in <module>
+    main()
+    ~~~~^^
+  File "/home/rl/road-crossing-rl/train.py", line 205, in main
+    train(
+    ~~~~~^
+        algo=args.algo,
+        ^^^^^^^^^^^^^^^
+    ...<10 lines>...
+        device=args.device,
+        ^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/home/rl/road-crossing-rl/train.py", line 151, in train
+    model.learn(total_timesteps=steps, callback=callback, tb_log_name="run", progress_bar=False)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rl/road-crossing-rl/.venv/lib/python3.14/site-packages/stable_baselines3/ppo/ppo.py", line 311, in learn
+    return super().learn(
+           ~~~~~~~~~~~~~^
+        total_timesteps=total_timesteps,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+        progress_bar=progress_bar,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/home/rl/road-crossing-rl/.venv/lib/python3.14/site-packages/stable_baselines3/common/on_policy_algorithm.py", line 324, in learn
+    continue_training = self.collect_rollouts(self.env, callback, self.rollout_buffer, n_rollout_steps=self.n_steps)
+  File "/home/rl/road-crossing-rl/.venv/lib/python3.14/site-packages/stable_baselines3/common/on_policy_algorithm.py", line 218, in collect_rollouts
+    new_obs, rewards, dones, infos = env.step(clipped_actions)
+                                     ~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/home/rl/road-crossing-rl/.venv/lib/python3.14/site-packages/stable_baselines3/common/vec_env/base_vec_env.py", line 222, in step
+    return self.step_wait()
+           ~~~~~~~~~~~~~~^^
+  File "/home/rl/road-crossing-rl/.venv/lib/python3.14/site-packages/stable_baselines3/common/vec_env/dummy_vec_env.py", line 59, in step_wait
+    obs, self.buf_rews[env_idx], terminated, truncated, self.buf_infos[env_idx] = self.envs[env_idx].step(  # type: ignore[assignment]
+                                                                                  ~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        self.actions[env_idx]
+        ^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/home/rl/road-crossing-rl/.venv/lib/python3.14/site-packages/stable_baselines3/common/monitor.py", line 96, in step
+    observation, reward, terminated, truncated, info = self.env.step(action)
+                                                       ~~~~~~~~~~~~~^^^^^^^^
+  File "/home/rl/road-crossing-rl/envs/road_crossing.py", line 91, in step
+    return self._obs(), reward, terminated, truncated, self._info(success)
+           ~~~~~~~~~^^
+  File "/home/rl/road-crossing-rl/envs/road_crossing.py", line 105, in _obs
+    return build_obs(self.sim.state(), self.cfg)
+  File "/home/rl/road-crossing-rl/envs/obs.py", line 103, in build_obs
+    _fill_row(grid[i], rows.get(r), r, tiles, on_board)
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rl/road-crossing-rl/envs/obs.py", line 80, in _fill_row
+    cell[on_board, OCCUPANCY] = _occupancy(row.get("vehicles", []), tiles[on_board])
+                                ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rl/road-crossing-rl/envs/obs.py", line 65, in _occupancy
+    covered += np.clip(np.minimum(hi, x + half) - np.maximum(lo, x - half), 0.0, None)
+               ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/rl/road-crossing-rl/.venv/lib/python3.14/site-packages/numpy/_core/fromnumeric.py", line 2334, in clip
+    return _wrapfunc(a, 'clip', a_min, a_max, out=out, **kwargs)
+  File "/home/rl/road-crossing-rl/.venv/lib/python3.14/site-packages/numpy/_core/fromnumeric.py", line 48, in _wrapfunc
+    def _wrapfunc(obj, method, *args, **kwds):
+    
+KeyboardInterrupt

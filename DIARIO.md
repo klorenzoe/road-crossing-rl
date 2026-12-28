@@ -158,3 +158,29 @@ La política determinista elige «atrás» en el 53 % de los pasos. En la fila 0
 - **Mío (entorno):** optimizar `build_obs` (140 µs por paso; p. ej. construir la rejilla directamente desde `CrossingSim`, sin pasar por el dict C2, y dejar `build_obs(raw_state)` para el adaptador con un test de igualdad). Ganaría como mucho un 10–15 % con Subproc, porque el entorno ya no es el cuello de botella principal.
 - **#12 (PPO en v0):** si a 1M pasos sigue quedándose quieto (muchos timeouts, fila máxima baja), probar una penalización por paso pequeña en v0 o documentarlo como resultado del diseño del MDP. Mirar `timeout` en `eval.csv` además de éxito y fila máxima.
 - Avisar al equipo de que I2 está listo (comentario en #9).
+
+---
+
+## 2026-12-26 · evaluación y análisis de DQN (#sin issue, Mauro)
+
+**Objetivo.**
+Completar la parte asignada a Mauro: evaluación oficial en los 50 mapas fijos, estadísticas con IC bootstrap e IQM, generación de gráficas y matriz de sensibilidad de `exploration_fraction` para DQN.
+
+**Qué se hizo.**
+- Se añadió `evaluate.py` con `evaluate_model(model, level, map_seeds, deterministic=True)` y la salida C5.
+- Se creó `analysis/stats.py` para IC 95 % por bootstrap e IQM, y `analysis/plots.py` para las seis gráficas principales.
+- Se añadió `dqn_sensitivity.py` para lanzar 3 valores de `exploration_fraction` × 2 semillas en v3.
+- Se incorporaron objetivos `make dqn-report`, `make dqn-sensitivity`, `make stats` y `make plots`, además de pruebas específicas y documentación de uso.
+- Se añadió `matplotlib` a las dependencias y a la comprobación de `setup.sh`.
+
+**Resultado.**
+- Suite completa: **159 tests pasan** y 1 test de paridad Node se omite porque Node no está instalado.
+- Smoke test real de DQN en CartPole: modelo guardado, `eval.csv` escrito y `eval_final.json` generado.
+- Smoke test de estadísticas y gráficas: las seis imágenes PNG se generan con datos C4/C5 sintéticos.
+
+**Decisiones.**
+- La evaluación oficial usa `is_success`, `max_row`, `death_reason` y `truncated` del entorno, sin inferir éxito por el retorno.
+- Las gráficas se generan solo desde `runs/` y son compatibles con datos reales y sintéticos.
+
+**Pendiente.**
+- Lanzar las cinco semillas 100–104 de DQN en v3 y la matriz 3 × 2 de sensibilidad cuando se quiera gastar el presupuesto completo de cómputo.
