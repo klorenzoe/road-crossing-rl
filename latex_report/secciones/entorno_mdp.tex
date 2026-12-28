@@ -1,0 +1,90 @@
+\section{Entorno y MDP}\label{sec:mdp}
+
+El entorno es \texttt{RoadCrossingEnv} (\texttt{envs/road\_crossing.py}), una interfaz Gymnasium~\cite{towers2024gymnasium} sobre el simulador \texttt{sim/} descrito en la sección~\ref{sec:port}. Es un proyecto de la opción B del enunciado (entorno propio): hay que diseñar la observación, las acciones y la recompensa, y justificarlas.
+
+\subsection{Paso de tiempo y acciones}
+
+Un macro-paso dura 0,2\,s, que es lo que tarda un salto. Por dentro se simula con 12 subpasos de $1/60$\,s y se comprueban las colisiones en cada uno. El agente solo decide cuando está parado, así que su posición es siempre una casilla entera.
+
+El espacio de acciones es \texttt{Discrete(5)}: 0 quieto, 1 adelante, 2 atrás, 3 izquierda y 4 derecha. Un movimiento inválido (árbol, borde del tablero o fila $-1$) equivale a quedarse quieto, como en el juego. La máscara de acciones válidas se devuelve en \texttt{info["action\_mask"]} y en \texttt{env.action\_masks()}, que es lo que usa MaskablePPO.
+
+\subsection{Fin de episodio}
+
+\begin{itemize}
+  \item \texttt{terminated} por muerte (coche, camión o cámara).
+  \item \texttt{terminated} con éxito al alcanzar \texttt{target\_row} $=50$.
+  \item \texttt{truncated} a los \texttt{max\_steps} $=300$ pasos (60\,s de juego, unas seis veces el camino mínimo).
+\end{itemize}
+
+Se descartó cortar el episodio por falta de progreso: depende de un contador que el agente no ve y rompe la propiedad de Markov.
+
+\subsection{Observación}
+
+La observación es un \texttt{Box(-1, 1, shape=(361,), float32)}: una rejilla egocéntrica de 7 filas (de $r-1$ a $r+5$) por 17 columnas (el ancho completo del tablero) y 3 canales, más 4 valores extra ($357 + 4 = 361$).
+
+\begin{table}[h]
+\centering
+\begin{tabular}{@{}lp{10cm}@{}}
+\toprule
+Componente & Contenido \\
+\midrule
+Canal 0, bloqueado & 1 si hay un árbol, la casilla está fuera del tablero o la fila es inaccesible. \\
+Canal 1, ocupación & Fracción de la casilla cubierta por la hitbox de un vehículo (de 0 a 1); conserva la precisión sub-casilla. \\
+Canal 2, velocidad & Velocidad efectiva con signo (base $\times$ escala $\times$ multiplicador) dividida entre 500\,px/s; 0 en el bosque. \\
+Extra 1 & Margen hasta la zona mortal de la cámara (1 si está desactivada). \\
+Extra 2 & Multiplicador de \emph{speedup} normalizado. \\
+Extra 3 & Fracción de pasos restantes. \\
+Extra 4 & Columna absoluta del jugador normalizada. \\
+\bottomrule
+\end{tabular}
+\caption{Observación (versión \texttt{grid-7x17x3+4-v1}).}
+\end{table}
+
+Al incluir la velocidad, el estado es de Markov para los vehículos. La observación describe el estado y no recomienda acciones. La construye \texttt{build\_obs} (\texttt{envs/obs.py}), que comparten el entorno y el adaptador, de modo que la política ve en el navegador lo mismo que vio al entrenar.
+
+\subsection{Recompensa}
+
+Todos los pesos son configurables en el YAML del nivel (\texttt{reward}).
+
+\begin{table}[h]
+\centering
+\begin{tabular}{@{}>{\raggedright}p{4.2cm}lp{7.5cm}@{}}
+\toprule
+Evento & Valor & Motivo \\
+\midrule
+Superar la fila máxima del episodio & $+0{,}1$ & Recompensa densa desde el principio. Retroceder y volver a avanzar no puntúa, así que no se puede \emph{farmear}. \\
+Llegar a \texttt{target\_row} & $+1$ & Es el objetivo real; el retorno máximo es 6. \\
+Morir & $-1$ & Equivale a perder 10 filas de progreso. \\
+Cada paso & $0$ & La prisa la imponen $\gamma = 0{,}99$ y el límite de 300 pasos; se puede activar con \texttt{reward.step}. \\
+\bottomrule
+\end{tabular}
+\caption{Recompensa de la versión de progreso.}
+\end{table}
+
+Riesgos vigilados: quedarse parado por miedo a morir y que el retorno suba sin que suban las filas. Por eso ningún método se compara por retorno, solo por tasa de éxito y fila máxima. La recompensa escasa (\texttt{v1\_sparse}: solo $+1$ al llegar y $-1$ al morir) sirve para medir cuánto aporta el \emph{shaping}.
+
+\subsection{Niveles de dificultad}
+
+Cada versión se entrena desde cero y se valida antes de pasar a la siguiente. En entrenamiento cada episodio usa una semilla de mapa aleatoria.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{@{}lllll@{}}
+\toprule
+Versión & Vel. vehículos & \emph{Speedup} & Cámara & Qué pone a prueba \\
+\midrule
+v0 & 0,6 & no & no & Que el \emph{pipeline} aprende algo \\
+v1 & 1,0 & no & no & Cronometrar el cruce (juego base) \\
+v2 & 1,0 & $+2$\,\%/fila, máx.\ $\times 2$ & no & Entorno no estacionario \\
+v3 & 1,0 & $+2$\,\%/fila, máx.\ $\times 2$ & 0,6 filas/s & Presión de tiempo \\
+\bottomrule
+\end{tabular}
+\caption{Niveles de la fase 1 (\texttt{configs/levels/}).}
+\end{table}
+
+Trenes y ríos (fase 2) y el multiagente (fase 3) quedan fuera del alcance comprometido.
+
+\subsection{Validación del entorno}
+
+\texttt{tests/env/test\_road\_crossing.py} contiene 52 tests del entorno completo: \texttt{check\_env} de SB3 y Gymnasium en todos los niveles, el contrato de \texttt{info}, las semillas, la recompensa reconstruida paso a paso, el fin de episodio y la máscara. Se comprobó también con mutaciones deliberadas (truncar un paso tarde, máscara siempre verdadera, semilla desplazada, etc.): todas hacen fallar al menos un test. Con el adaptador, \texttt{make test} pasa 167 tests.

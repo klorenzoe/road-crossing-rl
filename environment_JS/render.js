@@ -25,10 +25,11 @@ https://javascriptgametutorials.com/
 //   2. Mallas 3D (copiadas del juego original)
 //   3. Escena: crea, mueve y borra las mallas según world
 //   4. Interfaz y teclado
-//   5. Repetición de partidas del simulador de Python
+//   5. Repetición de partidas del simulador de Python y modo agente
 //   6. Bucle: tiempo real -> ticks fijos
 
 import * as THREE from "https://esm.sh/three";
+import { connectAgent } from "./agent-client.js";
 import {
   DEFAULT_CONFIG,
   DT,
@@ -95,7 +96,27 @@ async function loadReplay(path) {
   return response.json();
 }
 
-const CONFIG = REPLAY ? { ...DEFAULT_CONFIG, ...REPLAY.cfg, seed: REPLAY.seed } : loadConfig();
+// Modo agente: ?agent=ws://127.0.0.1:8765&level=v3&seed=42
+// Un modelo de Python (adapter/server.py) juega en lockstep; las reglas del nivel
+// las manda el servidor, para que sean las del entrenamiento.
+const AGENT_SEED = URL_PARAMS.has("seed") ? Number(URL_PARAMS.get("seed")) : null;
+const AGENT = await loadAgent(URL_PARAMS.get("agent"));
+
+async function loadAgent(url) {
+  if (!url || REPLAY) return null;
+  try {
+    return await connectAgent({ url, level: URL_PARAMS.get("level"), seed: AGENT_SEED });
+  } catch (error) {
+    alert(`${error.message}\nSe usa el teclado.`);
+    return null;
+  }
+}
+
+const CONFIG = REPLAY
+  ? { ...DEFAULT_CONFIG, ...REPLAY.cfg, seed: REPLAY.seed }
+  : AGENT
+    ? { ...DEFAULT_CONFIG, ...AGENT.ready.cfg, seed: AGENT_SEED }
+    : loadConfig();
 const game = createGame(CONFIG, CONFIG.seed);
 const world = game.world;
 
@@ -687,7 +708,7 @@ const finalScoreDOM = document.getElementById("final-score");
 let pendingMove = null;
 
 function queueMove(direction) {
-  if (world.gameOver || REPLAY) return;
+  if (world.gameOver || REPLAY || AGENT) return;
   if (world.player.move) pendingMove = direction;
   else game.requestMove(direction);
 }
@@ -703,10 +724,20 @@ function startGame() {
   if (scoreDOM) scoreDOM.innerText = "0";
   if (resultDOM) resultDOM.style.visibility = "hidden";
   if (REPLAY) replay = { next: 0, ticksLeft: 0, done: false };
+  if (AGENT) {
+    agentRun = null;
+    agentEnded = false;
+    if (agentStarted) AGENT.newEpisode();
+  }
+}
+
+// Fin de la partida: muerte, fin de la repetición o episodio del agente terminado
+function isOver() {
+  return world.gameOver || replay?.done || agentEnded;
 }
 
 function retry() {
-  if (world.gameOver || replay?.done) startGame();
+  if (isOver()) startGame();
 }
 
 // ---------------------------------------------------------------------------
@@ -715,9 +746,34 @@ function retry() {
 
 let replay = null; // { next, ticksLeft, done }
 
+// Modo agente: el paso que Python ha pedido, repartido en el tiempo real
+let agentRun = null; // { ticksLeft, resolve }
+let agentEnded = false;
+let agentStarted = false;
+let agentStatus = "";
+
+// Mismas llamadas que game.step(): beginStep y luego sus ticks. Resuelve al terminar el paso.
+function executeAgentAction(action) {
+  return new Promise((resolve) => {
+    const { ticks } = game.beginStep(action);
+    if (ticks === 0) return resolve();
+    agentRun = { ticksLeft: ticks, resolve };
+  });
+}
+
+function agentTick() {
+  game.tick();
+  agentRun.ticksLeft--;
+  if (agentRun.ticksLeft === 0 || world.gameOver) {
+    const { resolve } = agentRun;
+    agentRun = null;
+    resolve();
+  }
+}
+
 const ACTION_NAMES = ["quieto", "adelante", "atrás", "izquierda", "derecha"];
 
-const hudDOM = REPLAY ? document.createElement("div") : null;
+const hudDOM = REPLAY || AGENT ? document.createElement("div") : null;
 if (hudDOM) {
   hudDOM.id = "replay-hud";
   Object.assign(hudDOM.style, {
@@ -746,6 +802,16 @@ function replayTick() {
 
 function updateHud() {
   if (!hudDOM) return;
+  if (AGENT) {
+    const { algo, level } = AGENT.ready;
+    const status = world.gameOver
+      ? `muerto (${world.deathReason}) · R para repetir`
+      : agentEnded ? "episodio terminado · R para repetir" : agentStatus;
+    hudDOM.textContent =
+      `AGENTE ${algo} · ${level} · semilla ${AGENT_SEED ?? "aleatoria"}\n` +
+      `paso ${world.steps} · fila ${world.player.row} · máx ${world.player.maxRow}\n${status}`;
+    return;
+  }
   const last = REPLAY.actions[replay.next - 1];
   const status = world.gameOver
     ? `muerto (${world.deathReason})`
@@ -793,7 +859,7 @@ window.addEventListener("keydown", (event) => {
     event.preventDefault(); // Avoid scrolling the page
     queueMove(KEYS[event.key]);
   } else if (
-    (world.gameOver || replay?.done) &&
+    isOver() &&
     (event.key === "Enter" || event.key === "r" || event.key === "R")
   ) {
     event.preventDefault(); // Avoid also clicking a focused Retry button
@@ -822,6 +888,12 @@ function animate() {
       replayTick();
       continue;
     }
+    if (AGENT) {
+      // Sin paso pendiente el juego está en pausa esperando la acción
+      if (agentRun) agentTick();
+      else accumulator = 0;
+      continue;
+    }
     game.tick();
     if (!world.player.move && pendingMove) {
       game.requestMove(pendingMove);
@@ -844,6 +916,14 @@ function animate() {
 
 startGame();
 renderer.setAnimationLoop(animate);
+
+if (AGENT) {
+  agentStarted = true;
+  AGENT.play(game, executeAgentAction, {
+    onEpisodeEnd: () => (agentEnded = true),
+    onStatus: (status) => (agentStatus = status),
+  });
+}
 
 window.addEventListener("resize", () => {
   updateCameraFrustum(camera);

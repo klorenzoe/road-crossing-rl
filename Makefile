@@ -1,5 +1,7 @@
 # Road Crossing RL · `make help` lista los objetivos
 PYTHON ?= $(if $(wildcard .venv/bin/python),.venv/bin/python,python3)
+# Tectonic del .venv (paquete `tecto` de requirements.txt) o, si no, el del sistema
+TECTONIC ?= $(if $(wildcard .venv/bin/tectonic),$(CURDIR)/.venv/bin/tectonic,$(shell command -v tectonic 2>/dev/null))
 
 # Valores por defecto (se cambian así: make train ALGO=dqn LEVEL=v1 SEED=101)
 ALGO   ?= ppo
@@ -11,7 +13,7 @@ ALGOS  ?= ppo
 LEVELS ?= v3
 SEEDS  ?= 100-104
 
-.PHONY: help setup test parity traces bench check-env serve smoke train eval tune matrix ppo-report tb demo
+.PHONY: help setup test parity traces bench check-env serve smoke train eval tune matrix ppo-report tb demo report
 
 help:          ## Muestra esta ayuda
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-12s %s\n", $$1, $$2}'
@@ -67,3 +69,9 @@ demo:          ## Demo en el navegador con el adaptador: make demo RUN=runs/v0/p
 	@trap 'kill 0' INT TERM EXIT; \
 	$(PYTHON) -m adapter.server --run $(RUN) & \
 	cd environment_JS && python3 -m http.server 8000 --bind 127.0.0.1
+
+# --- Informe ------------------------------------------------------------------
+report:        ## Compila latex_report/informe.tex a informe.pdf (sobrescribe el PDF)
+	@if [ -n "$(TECTONIC)" ]; then cd latex_report && "$(TECTONIC)" informe.tex; \
+	elif command -v latexmk >/dev/null 2>&1; then cd latex_report && latexmk -pdf -interaction=nonstopmode informe.tex && latexmk -c; \
+	else echo "Falta un compilador LaTeX: ejecuta ./setup.sh (instala tecto) o instala tectonic o latexmk."; exit 1; fi

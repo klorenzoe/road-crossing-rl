@@ -1,0 +1,76 @@
+\section{Algoritmos}\label{sec:algoritmos}
+
+Con acciones discretas, observación vectorial y una simulación barata, los candidatos naturales son PPO~\cite{schulman2017ppo}, A2C y DQN~\cite{mnih2015dqn}. DDPG, TD3 y SAC son para acciones continuas, y HER es para tareas de alcanzar un objetivo y no de maximizar progreso, así que se descartaron. Todos los métodos usan la implementación de Stable-Baselines3~\cite{raffin2021sb3} (y sb3-contrib para MaskablePPO) sobre el mismo entorno.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{@{}>{\raggedright}p{2.2cm}>{\raggedright}p{2.8cm}>{\raggedright}p{6cm}l@{}}
+\toprule
+Método & Papel & Notas & Responsable \\
+\midrule
+Aleatoria & Suelo & Acciones uniformes. & Xabier \\
+Heurística & Referencia a superar & Avanza si la casilla de delante seguirá libre durante el salto; si no, espera o se aparta. & Xabier \\
+PPO & Principal & Hiperparámetros iniciales de la tabla~\ref{tab:ppo}. & Alberto \\
+PPO ajustado & Mejor configuración & Optuna en v3. & Alberto \\
+DQN & Contraste \emph{off-policy} & Sin máscara: una acción inválida equivale a quedarse quieto. & Mauro \\
+MaskablePPO & Técnica no vista en clase & Como PPO, con la máscara de \texttt{env.action\_masks()}. & Katherine \\
+\bottomrule
+\end{tabular}
+\caption{Métodos comparados.}
+\end{table}
+
+\todo{Implementar y documentar la heurística y la aleatoria como baselines (\texttt{baselines/}); hoy solo existen las políticas de ayuda para las demos y la paridad en \texttt{tools/action\_policies.py}, que no son baselines.}
+
+\subsection{PPO}
+
+PPO es el algoritmo principal: es \emph{on-policy}, admite acciones discretas y usa GAE~\cite{schulman2016gae} y entornos en paralelo.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{@{}ll@{}}
+\toprule
+Hiperparámetro & Valor \\
+\midrule
+Entornos paralelos (\texttt{SubprocVecEnv}) & 8 \\
+\texttt{n\_steps} por entorno & 256 (rollouts de 2.048 transiciones) \\
+\texttt{batch\_size} / \texttt{n\_epochs} & 256 / 10 \\
+\texttt{learning\_rate} & $3\cdot 10^{-4}$ \\
+$\gamma$ / $\lambda$ (GAE) & 0,99 / 0,95 \\
+\texttt{clip\_range} & 0,2 \\
+\texttt{ent\_coef} & 0,01 \\
+Red & MLP $[256, 256]$ \\
+\bottomrule
+\end{tabular}
+\caption{PPO por defecto (\texttt{configs/algos/ppo.yaml}).}\label{tab:ppo}
+\end{table}
+
+\subsection{PPO ajustado con Optuna}
+
+Optuna~\cite{akiba2019optuna} (TPE con \texttt{MedianPruner}) hace 20 \emph{trials} en v3, cada uno en 5 tramos de 100.000 pasos, con las semillas 0 y 1 y mapas de evaluación propios (20.000--20.049) distintos de los de reporte. Optimiza la tasa de éxito. El espacio de búsqueda es:
+
+\begin{itemize}
+  \item \texttt{learning\_rate} en $[10^{-5}, 10^{-3}]$ (escala logarítmica);
+  \item \texttt{n\_steps} en $\{128, 256, 512\}$;
+  \item $\gamma$ en $[0{,}97, 0{,}999]$;
+  \item \texttt{ent\_coef} en $[10^{-8}, 10^{-2}]$ (escala logarítmica);
+  \item \texttt{n\_epochs} en $\{5, 10, 20\}$.
+\end{itemize}
+
+Los mejores hiperparámetros se guardan en \texttt{configs/algos/ppo\_tuned.yaml} y no sobrescriben \texttt{ppo.yaml}, porque se comparan los dos.
+
+\todo{Lanzar Optuna en v3 y añadir aquí los mejores hiperparámetros y la curva de optimización.}
+
+\subsection{DQN}
+
+DQN aporta el contraste \emph{off-policy}, con \emph{replay buffer} y red objetivo. Hiperparámetros de partida: \texttt{learning\_rate} $10^{-4}$, \texttt{buffer\_size} 100.000, \texttt{learning\_starts} 10.000, \texttt{batch\_size} 128, \texttt{train\_freq} 4, \texttt{target\_update\_interval} 1.000, \texttt{exploration\_fraction} 0,2, $\varepsilon$ final 0,05, $\gamma = 0{,}99$, red $[256, 256]$ y un solo entorno.
+
+\todo{Resultados de DQN y sensibilidad de \texttt{exploration\_fraction} (línea de Mauro).}
+
+\subsection{MaskablePPO}
+
+MaskablePPO es la técnica no vista en clase. Aplica el enmascaramiento de acciones inválidas en la política~\cite{huang2022masking}: en lugar de dejar que el agente aprenda por ensayo y error que chocar con un árbol no hace nada, la distribución de acciones solo reparte probabilidad entre las válidas. Usa los mismos hiperparámetros que PPO; la máscara sale de \texttt{env.action\_masks()}. Cuando exista \texttt{ppo\_tuned.yaml}, se repite con esos valores.
+
+En una comprobación sobre 20 episodios de v0 (601 estados, el 76\,\% con alguna acción inválida), el modelo nunca eligió una acción enmascarada, ni en modo determinista ni en estocástico; el mismo modelo sin máscara habría elegido 135 acciones inválidas.
+
+\todo{Comparación PPO frente a MaskablePPO (5 semillas en v3) y porcentaje de acciones inválidas que intenta PPO.}

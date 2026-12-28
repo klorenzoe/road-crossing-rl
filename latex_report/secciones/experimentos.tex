@@ -1,0 +1,87 @@
+\section{Experimentos y resultados}\label{sec:experimentos}
+
+\subsection{Protocolo}
+
+El protocolo se fijó antes de ver resultados.
+
+\begin{itemize}
+  \item \textbf{Evaluación.} Cada 25.000 pasos, 50 episodios con política determinista en un entorno aparte, sobre los 50 mapas fijos (semillas 10.000--10.049), los mismos para todos los métodos.
+  \item \textbf{Métrica principal.} Tasa de éxito final: la media de las 3 últimas evaluaciones. Entre semillas se reporta la media, el IC 95\,\% por \emph{bootstrap} y el IQM~\cite{agarwal2021precipice}.
+  \item \textbf{Métricas secundarias.} Fila máxima media, AUC de la curva, pasos hasta el 50\,\% de éxito y causas de muerte. Nunca el retorno.
+  \item \textbf{Semillas.} Ajuste con las semillas 0--1; resultados reportados con las semillas 100--104, que no se usan para ajustar. No se relanzan las semillas \emph{malas}.
+  \item \textbf{Presupuesto.} Igual para todos los métodos: 1M de pasos en v0--v2 y 2M en v3.
+\end{itemize}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{@{}llll@{}}
+\toprule
+Experimento & Nivel & Ejecuciones & Responsable \\
+\midrule
+Aleatoria y heurística & v0--v3 & 50 mapas & Xabier \\
+PPO por versión & v0--v3 & $4 \times 3$ & Xabier \\
+Recompensa escasa frente a progreso (PPO) & v1 & $2 \times 5$ & Xabier \\
+Optuna PPO & v3 & 20 \emph{trials} & Alberto \\
+PPO por defecto frente a ajustado & v3 & $2 \times 5$ & Alberto \\
+DQN & v3 & 5 & Mauro \\
+Sensibilidad de \texttt{exploration\_fraction} (DQN) & v3 & $3 \times 2$ & Mauro \\
+MaskablePPO & v3 & 5 & Katherine \\
+\bottomrule
+\end{tabular}
+\caption{Matriz de experimentos prevista.}
+\end{table}
+
+\subsection{Primer PPO en v0 (smoke test, 50.000 pasos)}
+
+\textbf{Hipótesis (escrita antes de lanzar).} Con 50.000 pasos, semilla 0, PPO consigue entre un 0 y un 10\,\% de éxito y una fila máxima media de 5 a 15, por encima de una política aleatoria. Con ese presupuesto es solo una prueba del \emph{pipeline}.
+
+\textbf{Resultado.} La hipótesis no se cumple: PPO apenas supera a las referencias en fila máxima y no en éxito (0\,\% en todas), según la tabla~\ref{tab:v0}.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Política (50 mapas, 10.000--10.049) & Éxito (\%) & Fila máxima media \\
+\midrule
+Aleatoria uniforme & 0,0 & 1,44 \\
+Aleatoria (probabilidades de \texttt{bench\_sim}) & 0,0 & 2,06 \\
+Siempre adelante & 0,0 & 1,68 \\
+PPO a 25.000 pasos & 0,0 & 1,44 \\
+PPO a 50.000 pasos & 0,0 & 1,72 \\
+PPO final (51.200 pasos), determinista & 0,0 & 2,10 \\
+PPO final (51.200 pasos), estocástica & 0,0 & 3,22 \\
+\bottomrule
+\end{tabular}
+\caption{Primer PPO en v0 frente a políticas de referencia.}\label{tab:v0}
+\end{table}
+
+\textbf{Interpretación.} PPO ha aprendido a no morir: en v0 no hay cámara, así que quedarse en la fila 0 es seguro y no cuesta nada, mientras que moverse arriesga un $-1$ a cambio de $+0{,}1$ por fila. La política determinista elige \emph{atrás} (equivalente a quedarse quieto en la fila 0) en el 53\,\% de los pasos. Es un óptimo local esperable con 50.000 pasos (el presupuesto de v0 es 1M), pero hay que vigilarlo.
+
+MaskablePPO (5.000 pasos) y DQN (15.000 pasos) también terminan sin error en v0 y escriben la carpeta C4 con \texttt{obs\_version} y \texttt{n\_actions} correctos.
+
+\subsection{Resultados por versión (v0--v3)}
+
+\todo{PPO a 1M pasos en v0 (\#12): tasa de éxito y fila máxima con 3 semillas. Si sigue quedándose quieto, probar una penalización por paso pequeña en v0 o documentarlo como resultado del diseño del MDP.}
+
+\todo{Tabla y gráfica de tasa de éxito por versión v0$\rightarrow$v3 (el coste de cada mecánica), con IC 95\,\%.}
+
+\subsection{Comparación de algoritmos en v3}
+
+\todo{Curvas de aprendizaje (tasa de éxito frente a pasos, media e IC sombreado) de PPO, MaskablePPO y DQN, con líneas para la aleatoria y la heurística.}
+
+\todo{Barras de IQM con IC 95\,\% de la tasa de éxito final por método, y causas de muerte por método.}
+
+% Cuando existan las gráficas, guardarlas en figuras/ e incluirlas así:
+% \begin{figure}[h]
+%   \centering
+%   \includegraphics[width=0.8\textwidth]{curvas_v3.pdf}
+%   \caption{Curvas de aprendizaje en v3.}\label{fig:curvas_v3}
+% \end{figure}
+
+\subsection{Ablaciones}
+
+\todo{Recompensa escasa frente a recompensa de progreso (PPO, v1): hipótesis antes de lanzar, en \texttt{DIARIO.md}, y resultado.}
+
+\todo{PPO por defecto frente a PPO ajustado con Optuna (v3, semillas 100--104).}
+
+\todo{PPO frente a MaskablePPO (v3, semillas 100--104).}

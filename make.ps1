@@ -90,6 +90,7 @@ $Help = [ordered]@{
     'ppo-report' = 'PPO por defecto frente a ajustado en v3, semillas 100-104 (2 x 5 ejecuciones)'
     'tb'         = 'TensorBoard con todas las ejecuciones (http://localhost:6006)'
     'demo'       = 'Demo en el navegador con el adaptador: .\make.ps1 demo RUN=runs/v0/ppo/seed_100'
+    'report'     = 'Compila latex_report/informe.tex a informe.pdf (sobrescribe el PDF)'
 }
 
 switch ($Target) {
@@ -133,6 +134,27 @@ switch ($Target) {
         try { Start-GameServer }
         finally { if (-not $adapter.HasExited) { Stop-Process -Id $adapter.Id -Force } }
         exit 0
+    }
+    'report' {
+        $tectonic = Join-Path $PSScriptRoot '.venv\Scripts\tectonic.exe'
+        if (-not (Test-Path -LiteralPath $tectonic)) {
+            $cmd = Get-Command tectonic -ErrorAction SilentlyContinue
+            $tectonic = if ($cmd) { $cmd.Source } else { $null }
+        }
+        Push-Location -LiteralPath (Join-Path $PSScriptRoot 'latex_report')
+        try {
+            if ($tectonic) {
+                & $tectonic informe.tex
+            } elseif (Get-Command latexmk -ErrorAction SilentlyContinue) {
+                latexmk -pdf -interaction=nonstopmode informe.tex
+                if ($LASTEXITCODE -eq 0) { latexmk -c }
+            } else {
+                Write-Host 'Falta un compilador LaTeX: ejecuta .\setup.ps1 (instala tecto) o instala tectonic o latexmk.' -ForegroundColor Red
+                exit 1
+            }
+            exit $LASTEXITCODE
+        }
+        finally { Pop-Location }
     }
     default {
         Write-Host "Objetivo desconocido: '$Target'" -ForegroundColor Red

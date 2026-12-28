@@ -1,0 +1,51 @@
+\section{Comandos y reproducibilidad}\label{app:comandos}
+
+En Linux y macOS se usa \texttt{make <objetivo>}; en Windows, \texttt{.\textbackslash make.ps1 <objetivo>} (mismos objetivos). \texttt{make help} los lista.
+
+\begin{lstlisting}
+./setup.sh --tests        # crea .venv, instala y pasa los tests
+make test                 # todos los tests
+make parity               # paridad JS (core.js) frente a Python (sim/)
+make check-env            # check_env de SB3 y Gymnasium en todos los niveles
+make train ALGO=ppo LEVEL=v0 SEED=0 [STEPS=50000]
+make eval RUN=runs/v3/ppo/seed_100
+make matrix ALGOS="ppo dqn" LEVELS=v3 SEEDS=100-104
+make tune                 # Optuna para PPO en v3
+make demo RUN=runs/v0/ppo/seed_100
+make report               # compila este informe a latex_report/informe.pdf
+\end{lstlisting}
+
+\section{Configuración de los niveles}\label{app:configs}
+
+Ejemplo (\texttt{configs/levels/v1.yaml}); el resto de niveles cambian las claves de la tabla de dificultad.
+
+\begin{lstlisting}
+name: v1
+vehicleSpeedScale: 1.0
+speedup: false
+cameraScroll: false
+trains: false        # fase 2
+water: false         # fase 2
+episode: {target_row: 50, max_steps: 300}
+reward: {progress: 0.1, success: 1.0, death: -1.0, step: 0.0}
+\end{lstlisting}
+
+\section{Estructura del repositorio}\label{app:estructura}
+
+\begin{lstlisting}
+road-crossing-rl/
+|-- environment_JS/   juego web: core.js, render.js, index.html
+|-- sim/              port Python del simulador
+|-- envs/             RoadCrossingEnv, obs.py, rewards.py
+|-- configs/          levels/ (v0..v3) y algos/ (ppo, maskable_ppo, dqn)
+|-- train.py  run_matrix.py  tune_optuna.py
+|-- training/         semillas, entornos, evaluacion
+|-- adapter/          server.py, protocol.py (WebSocket)
+|-- tools/            trazas de Node, benchmarks, replays
+|-- tests/            parity/, sim/, env/, train/, adapter/
+|-- docs/             diseno_proyecto.html
+|-- latex_report/     este informe
+|-- DIARIO.md         hipotesis, resultados e interpretacion
+\end{lstlisting}
+
+\todo{Revisar el árbol cuando se añadan \texttt{evaluate.py}, \texttt{baselines/} y \texttt{analysis/}.}

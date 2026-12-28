@@ -14,7 +14,11 @@ stable-baselines3==2.9.2
 sb3-contrib==2.9.2          # MaskablePPO
 optuna==5.1.0               # ajuste de PPO
 tensorboard==2.22.0         # curvas durante el entrenamiento
+websockets==17.4            # adaptador del navegador
+
+# Informe (latex_report/): compilador Tectonic empaquetado para pip. Sin él, make report usa
+# tectonic o latexmk del sistema.
+tecto==0.17.0
 
 # Pendiente de cada línea (añadir con versión fijada cuando se usen):
 #   análisis y gráficas (Mauro): matplotlib, pandas, scipy
-#   adaptador (Katherine): websockets

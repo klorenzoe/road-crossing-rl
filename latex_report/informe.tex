@@ -1,0 +1,87 @@
+% Informe final · Road Crossing RL
+% Compilar desde la raíz del repo con `make report` (o `.\make.ps1 report` en Windows).
+% Funciona con Tectonic (paquete `tecto` de requirements.txt) y con latexmk.
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[spanish,es-tabla]{babel}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{caption}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black,citecolor=blue!50!black]{hyperref}
+
+\graphicspath{{figuras/}}
+\emergencystretch=2em
+
+% Marcador visible para lo que aún no se puede escribir (resultados pendientes, etc.)
+\newcommand{\todo}[1]{\textcolor{red}{\textbf{[TODO: #1]}}}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  breaklines=true,
+  frame=single,
+  columns=fullflexible,
+  keepspaces=true,
+}
+
+\title{Road Crossing -- Proyecto final Reinforcement Learning}
+\author{Alberto Estrada, Xabier Abad, Mauro Cornejo y Katherine Lorenzo}
+\date{}
+
+\usepackage{setspace}
+\setstretch{1.1}
+
+\begin{document}
+
+% Portada: título, autores y resumen solos en la primera página
+\begin{titlepage}
+  \centering
+  \vspace*{3cm}
+  {\LARGE\bfseries Road Crossing\par}
+  \vspace{0.4cm}
+  {\Large Proyecto final Reinforcement Learning\par}
+  \vspace{1.5cm}
+  {\large Alberto Estrada \quad Xabier Abad \quad Mauro Cornejo \quad Katherine Lorenzo\par}
+  \vspace{1cm}
+  {\large MUCSI \textperiodcentered{} Reinforcement Learning \textperiodcentered{} curso 2026-27\par}
+  \vspace{2.5cm}
+  \begin{minipage}{0.85\textwidth}
+    \centering\textbf{Resumen}\par\vspace{0.5em}
+    \small\raggedright\setlength{\parindent}{0pt}
+    Entrenamos un agente de aprendizaje por refuerzo que aprende a cruzar la carretera esquivando coches en un juego tipo \emph{Crossy Road}. Partimos de un juego en JavaScript y Three.js, lo hacemos determinista y lo portamos a Python sin interfaz gráfica; la equivalencia entre los dos se demuestra con tests de paridad que coinciden bit a bit. Sobre ese simulador diseñamos un MDP en Gymnasium (observación en rejilla egocéntrica, cinco acciones y recompensa de progreso) con cuatro niveles de dificultad creciente (v0--v3). Comparamos PPO, MaskablePPO y DQN con el mismo presupuesto de pasos y varias semillas, y mostramos las políticas entrenadas jugando en el navegador mediante un adaptador WebSocket. Las comparaciones se hacen por tasa de éxito y fila máxima alcanzada, nunca por retorno.
+
+    \medskip
+    \todo{Completar el resumen con los resultados finales (tasa de éxito por método en v3, con IC 95\,\%).}
+  \end{minipage}
+\end{titlepage}
+
+% Índice en su propia página; el contenido empieza en la siguiente
+\pagenumbering{roman}
+\setcounter{tocdepth}{2}
+{\singlespacing\tableofcontents}
+\clearpage
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+\input{secciones/entorno_mdp}
+\input{secciones/port_paridad}
+\input{secciones/algoritmos}
+\input{secciones/infraestructura}
+\input{secciones/experimentos}
+\input{secciones/adaptador}
+\input{secciones/conclusiones}
+
+\bibliographystyle{plain}
+\bibliography{referencias}
+
+\appendix
+\input{secciones/apendices}
+
+\end{document}

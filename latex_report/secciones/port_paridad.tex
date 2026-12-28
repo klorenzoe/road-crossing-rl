@@ -1,0 +1,66 @@
+\section{Port de JavaScript a Python y paridad}\label{sec:port}
+
+\subsection{Por qué no sirve el juego tal cual}
+
+El juego original es un único \texttt{script.js} de 1.449 líneas con lógica y dibujo mezclados. No sirve para entrenar por cuatro razones:
+
+\begin{enumerate}
+  \item El tiempo depende del reloj de pared: dos partidas con la misma semilla no son iguales.
+  \item Los temporizadores de los trenes usan \texttt{Math.random} sin semilla.
+  \item Las colisiones dependen de la geometría 3D de Three.js.
+  \item Renderizar limita la simulación a unos 60 pasos por segundo.
+\end{enumerate}
+
+\subsection{Fase 0}
+
+La fase 0 la hizo todo el equipo y terminó cuando la paridad pasó.
+
+\begin{itemize}
+  \item \textbf{F0.1, refactor JS.} \texttt{script.js} se divide en \texttt{core.js} (lógica pura) y \texttt{render.js} (Three.js). Paso fijo de $1/60$\,s, salto de 12 pasos contados con un entero, un solo movimiento a la vez (sin cola), hitboxes AABB explícitas y todo el azar con semilla, incluidos los trenes con un segundo generador.
+  \item \textbf{F0.2, port a Python.} \texttt{sim/} reproduce el juego con los vehículos en arrays de numpy. El generador mulberry32 se reproduce bit a bit.
+  \item \textbf{F0.3, arnés de Node.} \texttt{tools/node\_trace.mjs} ejecuta \texttt{core.js} con una configuración, una semilla y una lista de acciones, y escribe una traza JSONL.
+  \item \textbf{F0.4, tests de paridad.} \texttt{tests/parity/} con pytest (\texttt{make parity}).
+\end{itemize}
+
+Hitboxes de partida: coche $60 \times 33$\,px, camión $100 \times 35$\,px y jugador $15 \times 15$\,px. El paso fijo, la ausencia de cola y las hitboxes explícitas modifican ligeramente el juego original; se documentan en el README.
+
+\subsection{Batería de paridad}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{@{}lp{9.5cm}@{}}
+\toprule
+Prueba & Contenido \\
+\midrule
+Generador & mulberry32: 8 semillas $\times$ 1.000 valores. \\
+Mapas & 100 semillas $\times$ 200 filas: tipos de fila, direcciones, velocidades, árboles y vehículos (comparación exacta). \\
+Trayectorias & 60 por nivel v0--v3 (50 aleatorias y 10 largas), 240 en total. \\
+Casos límite & 9 dirigidos: atropello en la fila de destino durante el salto, roce lateral con un camión, vehículo recién reaparecido sobre el jugador, movimiento contra árbol y borde, etc. \\
+\bottomrule
+\end{tabular}
+\caption{Batería de paridad.}
+\end{table}
+
+En cada paso se comparan de forma exacta la fila, la casilla, la fila máxima, la muerte, su causa y las acciones válidas; las posiciones del jugador, la cámara, el multiplicador y los vehículos, con tolerancia $10^{-6}$. Un test adicional exige igualdad bit a bit.
+
+\subsection{Resultados}
+
+Se pasaron 32 tests en verde, con 9.069 líneas de traza idénticas bit a bit, incluidos todos los decimales. El simulador va a 18.000--20.000 pasos/s por proceso (el objetivo era 5.000), y el juego sigue funcionando en el navegador (Chrome \emph{headless}, con el baseline y con \texttt{?difficulty=5}).
+
+\subsection{Lo que aprendimos}
+
+\begin{itemize}
+  \item \textbf{Un vehículo no puede reaparecer encima del jugador.} Reaparece en $x = \pm 420$, su hitbox llega como mucho a $\pm 370$ y el jugador nunca pasa de $\pm 343{,}5$.
+  \item \textbf{El roce lateral con un camión tiene solapamiento 0,000\,px}: tocarse cuenta como choque, igual que \texttt{THREE.Box3}. Es el borde que más fácilmente se rompe si alguien cambia \texttt{<} por \texttt{<=}.
+  \item \textbf{Los colores y las alturas de los árboles consumen números aleatorios.} Python tiene que sacarlos aunque no los use; si no, todos los mapas se desfasan.
+  \item \textbf{Python indexa con números negativos.} \texttt{rows[-1]} devuelve la última fila, mientras que en JS \texttt{metadata[-1]} es \texttt{undefined}; se protege con \texttt{\_row\_at()}.
+\end{itemize}
+
+Para probar los propios tests se introdujeron errores típicos (mutaciones): no consumir el color, cámara un 0,25\,\% más rápida, camión 1\,px más corto, quitar la protección de índices negativos y calcular el progreso del salto sumando \texttt{dt}. Todas hacen fallar algún test; la última solo la detecta el test estricto bit a bit, y por eso se añadió.
+
+\subsection{Pendiente}
+
+\begin{itemize}
+  \item Trenes y ríos en \texttt{sim/} (fase 2): \texttt{CrossingSim} se niega a arrancar si están activados.
+  \item Preparar \texttt{sim/} para varios jugadores (fase 3).
+\end{itemize}

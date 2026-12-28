@@ -45,6 +45,7 @@ make parity      # solo los tests de paridad JS frente a Python
 make bench       # velocidad del simulador (objetivo: > 5.000 pasos/s)
 make traces      # regenera las trazas de referencia con Node (tras cambiar core.js)
 make serve       # juego en http://127.0.0.1:8000
+make report      # compila el informe de latex_report/ a PDF
 make help        # todos los objetivos
 ```
 
@@ -54,6 +55,7 @@ make help        # todos los objetivos
 .\make.ps1 bench       # velocidad del simulador (objetivo: > 5.000 pasos/s)
 .\make.ps1 traces      # regenera las trazas de referencia con Node (tras cambiar core.js)
 .\make.ps1 serve       # juego en http://127.0.0.1:8000
+.\make.ps1 report      # compila el informe de latex_report/ a PDF
 .\make.ps1 help        # todos los objetivos
 ```
 
@@ -147,6 +149,7 @@ road-crossing-rl/
 ├── tests/sim/             tests unitarios del simulador
 ├── tests/train/           tests de la infraestructura de entrenamiento
 ├── docs/                  diseno_proyecto.html
+├── latex_report/          informe en LaTeX (informe.tex, secciones/, informe.pdf); ver su README.md
 ├── DIARIO.md              hipótesis, resultados e interpretación de cada iteración
 └── Makefile  requirements.txt  setup.sh  pytest.ini
 ```

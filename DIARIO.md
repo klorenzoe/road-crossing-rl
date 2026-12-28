@@ -158,3 +158,46 @@ La política determinista elige «atrás» en el 53 % de los pasos. En la fila 0
 - **Mío (entorno):** optimizar `build_obs` (140 µs por paso; p. ej. construir la rejilla directamente desde `CrossingSim`, sin pasar por el dict C2, y dejar `build_obs(raw_state)` para el adaptador con un test de igualdad). Ganaría como mucho un 10–15 % con Subproc, porque el entorno ya no es el cuello de botella principal.
 - **#12 (PPO en v0):** si a 1M pasos sigue quedándose quieto (muchos timeouts, fila máxima baja), probar una penalización por paso pequeña en v0 o documentarlo como resultado del diseño del MDP. Mirar `timeout` en `eval.csv` además de éxito y fila máxima.
 - Avisar al equipo de que I2 está listo (comentario en #9).
+
+---
+
+## 2026-12-26 · Adaptador WebSocket: navegador ↔ modelo de Python (Katherine)
+
+**Objetivo.** Que un modelo guardado por `train.py` (C4) juegue en el navegador en lockstep, con la misma observación que vio al entrenar (`build_obs`), y que la partida coincida con la del simulador de Python.
+
+**Hipótesis (antes de probar).** Con `obs.py` compartido y `core.js` idéntico a `sim/`, la partida dirigida por el adaptador reproduce acción por acción la misma política jugada en `RoadCrossingEnv`, para PPO, MaskablePPO y DQN.
+
+**Qué se hizo.**
+- `adapter/protocol.py` (C7: validación de mensajes) y `adapter/server.py` (`python -m adapter.server --run <carpeta>`): lee `meta.json`, elige la clase de SB3, se niega a arrancar si `obs_version` o `n_actions` no coinciden, y decide con política determinista (con máscara en MaskablePPO).
+- `environment_JS/agent-client.js` (cliente sin DOM) y modo `?agent=ws://…&level=v3&seed=42` en `render.js`. Sin `?agent`, el teclado funciona como siempre.
+- `tools/node_agent.mjs`: `core.js` en Node como «navegador» para el test de punta a punta.
+- Ampliaciones sobre C7: `ready` lleva `cfg` y los límites del episodio (el navegador juega con las reglas del entrenamiento sin leer el YAML) y `state` lleva `valid` (la máscara, que C2 no incluye).
+- `websockets==17.4` en `requirements.txt` y en la comprobación de `setup.sh`/`setup.ps1`.
+
+**Resultado.** `tests/adapter` (12 tests): mensajes, rechazo por `obs_version` o nivel distinto, y partida de punta a punta en v1 con semillas 42 y 10.000 para PPO, MaskablePPO y DQN, con las mismas acciones y la misma fila máxima que en Python. `make test`: 167 en verde (7 s). Prueba manual en el navegador con un MaskablePPO de v0 (4.096 pasos): conecta, el juego avanza en lockstep y muestra el estado del agente.
+
+**Decisiones / Pendiente.**
+- Si no llega acción en 2 s, el juego muestra «esperando al agente» y sigue en pausa.
+- Falta la prueba con un modelo real (I5, depende de #12) y grabarla para el informe, el guion de la demo y la línea MaskablePPO (5 semillas en v3, tras I4).
+
+---
+
+## 2026-12-28 · Esqueleto del informe en LaTeX (Katherine)
+
+**Objetivo.** Tener el informe final montado en LaTeX dentro del repo, con el contenido que ya conocemos y lo pendiente marcado, y que cualquiera del equipo (Mac o Windows) lo pueda compilar a PDF sin instalar una distribución de LaTeX.
+
+**Qué se hizo.**
+- `latex_report/`: `informe.tex` (clase `article`, en español), una sección por archivo en `secciones/` (entorno y MDP, port y paridad, algoritmos, infraestructura, experimentos, adaptador, conclusiones y apéndices), `referencias.bib` (BibTeX) y `figuras/`. El texto sale de `README.md`, `DIARIO.md` y `docs/diseno_proyecto.html`; lo que aún no hay (resultados de v1–v3, Optuna, DQN, MaskablePPO, baselines) está como `\todo{...}`, en rojo en el PDF.
+- Compilador: `tecto==0.17.0` en `requirements.txt` (Tectonic empaquetado para pip, con *wheels* para macOS Intel y ARM, Windows y Linux), así que lo instalan `setup.sh` y `setup.ps1` con el resto. Si no está, `make report` usa `tectonic` o `latexmk` del sistema.
+- `make report` y `.\make.ps1 report` compilan y sobrescriben `latex_report/informe.pdf`. El PDF se versiona; los auxiliares de la compilación están en `.gitignore`.
+
+**Resultado.** `make report` en macOS (Apple Silicon, Python 3.12) genera un PDF de 14 páginas sin errores ni referencias sin resolver; la primera compilación descarga los paquetes de LaTeX (necesita internet) y las siguientes tardan unos segundos. No se ha podido probar en Windows.
+
+**Decisiones.**
+- Tectonic en lugar de TeX Live/MacTeX/MiKTeX (varios GB) y de Overleaf (la sincronización con GitHub es de pago). `tecto` no es un paquete oficial de Tectonic, sino de un mantenedor externo; la versión fijada seguiría disponible en PyPI si dejara de publicarse.
+- La bibliografía usa BibTeX clásico, que funciona igual con Tectonic y con latexmk.
+- Si dos personas regeneran el PDF en ramas distintas habrá conflicto en el binario: se resuelve recompilando con `make report`.
+
+**Pendiente.**
+- Que alguien con Windows ejecute `.\setup.ps1` (o `pip install -r requirements.txt`) y `.\make.ps1 report` para confirmar que compila allí.
+- Rellenar los `\todo{...}` según lleguen los resultados (`grep -rn "todo{" latex_report/`) y añadir las gráficas en `latex_report/figuras/`.

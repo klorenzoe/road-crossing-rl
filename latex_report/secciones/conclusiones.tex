@@ -1,0 +1,32 @@
+\section{Conclusiones y trabajo futuro}\label{sec:conclusiones}
+
+\subsection{Conclusiones}
+
+Hasta ahora el proyecto ha demostrado lo siguiente:
+
+\begin{itemize}
+  \item El juego original se ha vuelto determinista y se ha portado a Python con una equivalencia comprobada bit a bit, y el simulador es unas cuatro veces más rápido que el objetivo.
+  \item El entorno Gymnasium pasa \texttt{check\_env} en todos los niveles y tiene una batería de tests que detecta errores introducidos a propósito.
+  \item La infraestructura es reproducible: versiones fijadas, semillas separadas para ajustar y reportar, y cada ejecución guarda su configuración.
+  \item Un modelo entrenado puede jugar en el navegador con la misma observación que vio al entrenar.
+\end{itemize}
+
+\todo{Conclusiones sobre los resultados: qué método funciona mejor en v3, cuánto aporta el \emph{shaping}, la máscara y el ajuste de hiperparámetros, y el coste de cada mecánica v0$\rightarrow$v3.}
+
+\subsection{Problemas y lecciones}
+
+\begin{itemize}
+  \item Las estimaciones de velocidad del entrenamiento resultaron optimistas: construir la observación y evaluar cuestan más que el propio simulador.
+  \item Con una recompensa que no penaliza esperar, PPO puede refugiarse en quedarse quieto; conviene mirar los \emph{timeouts} además del éxito y la fila máxima.
+  \item Los detalles numéricos (consumo de números aleatorios, índices negativos, bordes de colisión) son los que rompen la paridad entre lenguajes.
+\end{itemize}
+
+\todo{Añadir los problemas y lecciones de las líneas DQN y MaskablePPO cuando haya resultados.}
+
+\subsection{Trabajo futuro}
+
+\begin{itemize}
+  \item \textbf{Fase 2.} Trenes y ríos con troncos, niveles 1--5 y \emph{curriculum learning} con un experimento frente a entrenar desde cero.
+  \item \textbf{Fase 3.} Carrera multiagente (IPPO).
+  \item Optimizar \texttt{build\_obs} y abaratar la evaluación en ejecuciones largas.
+\end{itemize}

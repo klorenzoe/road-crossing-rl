@@ -1,0 +1,44 @@
+\section{Adaptador WebSocket y demo}\label{sec:adaptador}
+
+Para enseñar las políticas entrenadas jugando en el juego original, un adaptador conecta el navegador con el modelo de Python.
+
+\subsection{Funcionamiento}
+
+\begin{enumerate}
+  \item Se lanza el servidor con \texttt{make demo RUN=<carpeta>}, que ejecuta \texttt{python -m adapter.server --run <carpeta>}. Lee \texttt{meta.json}, elige la clase de SB3 (PPO, MaskablePPO o DQN) y carga \texttt{model.zip}. Se niega a arrancar si \texttt{obs\_version} o \texttt{n\_actions} no coinciden con el código actual.
+  \item Se abre el juego con \texttt{?agent=ws://localhost:8765\&level=v3\&seed=42}. Sin \texttt{?agent}, el juego se controla con el teclado como siempre.
+  \item \textbf{Lockstep.} En cada punto de decisión (jugador parado), \texttt{core.js} se detiene y el cliente envía el estado crudo. Python construye la observación con \texttt{build\_obs} y devuelve la acción (con máscara en MaskablePPO y política determinista). \texttt{core.js} la ejecuta en 12 subpasos fijos y \texttt{render.js} los dibuja a ritmo real.
+\end{enumerate}
+
+La latencia de la red no cambia la partida, solo su ritmo. Si no llega acción en 2\,s, el juego muestra ``esperando al agente'' y sigue en pausa. \texttt{make demo} lanza el servidor del adaptador y el del juego a la vez.
+
+\subsection{Protocolo (C7)}
+
+Cada mensaje es un JSON con un campo \texttt{type}, y el protocolo tiene versión (\texttt{PROTOCOL = 1}) para rechazar juegos y servidores desactualizados.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{@{}l>{\raggedright}p{3.2cm}p{6.5cm}@{}}
+\toprule
+Mensaje & Sentido & Contenido \\
+\midrule
+\texttt{hello} & juego $\rightarrow$ Python & Versión del protocolo (una vez por conexión). \\
+\texttt{ready} & Python $\rightarrow$ juego & Algoritmo, \texttt{obs\_version}, configuración del nivel y límites del episodio. \\
+\texttt{state} & juego $\rightarrow$ Python & Episodio, paso, estado crudo y acciones válidas. \\
+\texttt{action} & Python $\rightarrow$ juego & Episodio, paso y acción elegida. \\
+\texttt{episode\_end} & juego $\rightarrow$ Python & Episodio y fila máxima. \\
+\texttt{error} & cualquiera & Motivo del fallo. \\
+\bottomrule
+\end{tabular}
+\caption{Mensajes del adaptador (\texttt{adapter/protocol.py}).}
+\end{table}
+
+\texttt{ready} lleva la configuración y los límites del episodio, de modo que el navegador juega con las reglas del entrenamiento sin leer el YAML, y \texttt{state} lleva la máscara de acciones válidas, que el estado crudo no incluye.
+
+\subsection{Verificación}
+
+\texttt{tests/adapter} (12 tests) comprueba los mensajes, el rechazo por \texttt{obs\_version} o nivel distinto, y una partida de punta a punta en v1 con las semillas 42 y 10.000 para PPO, MaskablePPO y DQN: mismas acciones y misma fila máxima que en Python. Para ello \texttt{tools/node\_agent.mjs} ejecuta \texttt{core.js} en Node como si fuera el navegador. Además, una prueba manual en el navegador con un MaskablePPO de v0 (4.096 pasos) conecta, avanza en lockstep y muestra el estado del agente.
+
+\todo{Prueba con un modelo entrenado de verdad (punto de integración I5, depende de \#12), grabarla para el informe y escribir el guion de la demo.}
+\todo{Captura de pantalla de la demo en \texttt{figuras/}.}

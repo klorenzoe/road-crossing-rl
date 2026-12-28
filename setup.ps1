@@ -125,7 +125,7 @@ Write-Step 'Comprobando imports'
 Invoke-PythonCode $VenvPython @'
 import importlib
 mods = ["numpy", "yaml", "pytest", "gymnasium", "torch", "stable_baselines3",
-        "sb3_contrib", "optuna", "tensorboard", "sim", "training.common"]
+        "sb3_contrib", "optuna", "tensorboard", "websockets", "sim", "training.common"]
 for m in mods:
     mod = importlib.import_module(m)
     print(f"  ok  {m:<18} {getattr(mod, '__version__', '')}")

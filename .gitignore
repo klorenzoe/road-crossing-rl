@@ -35,3 +35,14 @@ videos/
 .idea/
 .DS_Store
 .claude/
+
+# LaTeX: auxiliares de la compilación (el informe.pdf de latex_report/ sí se versiona)
+latex_report/*.aux
+latex_report/*.bbl
+latex_report/*.blg
+latex_report/*.fdb_latexmk
+latex_report/*.fls
+latex_report/*.log
+latex_report/*.out
+latex_report/*.toc
+latex_report/*.xdv

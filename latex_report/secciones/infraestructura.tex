@@ -1,0 +1,62 @@
+\section{Infraestructura de entrenamiento}\label{sec:infra}
+
+La infraestructura está pensada para que un clon limpio funcione con \texttt{setup.sh} (\texttt{setup.ps1} en Windows) y \texttt{make train}.
+
+\begin{itemize}
+  \item \textbf{Instalación.} \texttt{requirements.txt} con versiones fijadas y \texttt{setup.sh}/\texttt{setup.ps1}: crean el \texttt{.venv}, instalan, comprueban los imports y hacen una prueba rápida.
+  \item \textbf{\texttt{train.py}.} CLI \texttt{--algo --level --seed --steps}, con 8 entornos en \texttt{SubprocVecEnv} y evaluación cada 25.000 pasos totales en los mapas 10.000--10.049. Sin \texttt{--steps}, cada nivel usa su presupuesto: 1M de pasos en v0--v2 y 2M en v3.
+  \item \textbf{\texttt{run\_matrix.py}.} Lanza la matriz algoritmo $\times$ nivel $\times$ semilla y salta las ejecuciones terminadas, así que se puede cortar y continuar.
+  \item \textbf{\texttt{tune\_optuna.py}.} Ajuste de PPO (sección~\ref{sec:algoritmos}).
+  \item \textbf{\texttt{Makefile} y \texttt{make.ps1}.} Los mismos objetivos en Linux/macOS y en Windows: \texttt{test}, \texttt{parity}, \texttt{train}, \texttt{eval}, \texttt{matrix}, \texttt{demo}, \texttt{report}, etc.
+\end{itemize}
+
+\subsection{Contratos de datos}
+
+Cada ejecución se guarda en \texttt{runs/<versión>/<algo>/seed\_<n>/} (contrato C4) con \texttt{model.zip}, \texttt{config.json} (incluye \texttt{pip freeze}), \texttt{eval.csv}, \texttt{tb/} y \texttt{meta.json}. El \texttt{eval.csv} (contrato C5) tiene una fila por evaluación con las columnas \texttt{step}, \texttt{success\_rate}, \texttt{mean\_max\_row}, \texttt{mean\_return}, \texttt{mean\_len}, \texttt{death\_car}, \texttt{death\_truck}, \texttt{death\_camera} y \texttt{timeout}.
+
+\subsection{Semillas}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{@{}ll@{}}
+\toprule
+Uso & Semillas \\
+\midrule
+Algoritmo: explorar y Optuna & 0--1 \\
+Algoritmo: resultados que se reportan & 100--104 \\
+Mapas de evaluación (todos los métodos) & 10.000--10.049 \\
+Mapas de evaluación dentro de Optuna & 20.000--20.049 \\
+Mapas de entrenamiento & aleatorios en cada episodio \\
+\bottomrule
+\end{tabular}
+\caption{Semillas (\texttt{training/common.py}).}
+\end{table}
+
+\subsection{Velocidad}
+
+Medido en el Mac de Alberto con CartPole (\texttt{make smoke}, 8 entornos, 50.000 pasos): 7.712 pasos/s. El simulador solo va a 19.000--20.500 pasos/s por proceso en v0--v3 (\texttt{make bench}).
+
+Con el entorno real, el primer PPO en v0 (51.200 pasos, Windows 11, CPU de 12 hilos) fue a 795 pasos/s de punta a punta. La tabla~\ref{tab:velocidad} descompone dónde se va el tiempo.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{@{}lr@{}}
+\toprule
+Medida & pasos/s \\
+\midrule
+\texttt{sim.step} solo & 10.677 \\
+\quad + \texttt{sim.state()} & 9.135 \\
+\quad + \texttt{build\_obs} & 4.010 \\
+\texttt{RoadCrossingEnv.step} completo & 4.172 \\
+8 entornos, \texttt{SubprocVecEnv}, acciones aleatorias & 5.235 \\
+PPO sin evaluación, 8 \texttt{SubprocVecEnv}, 10 hilos de torch & 1.486 \\
+PPO sin evaluación, 8 \texttt{SubprocVecEnv}, 1 hilo de torch & 1.846 \\
+\texttt{train.py} de punta a punta (con evaluaciones) & 795 \\
+\bottomrule
+\end{tabular}
+\caption{Velocidad en v0 (Windows 11, Intel de 12 hilos, Python 3.12.6, torch 2.15 CPU).}\label{tab:velocidad}
+\end{table}
+
+Las causas de la diferencia con la estimación inicial (3.000--5.000 pasos/s) se suman: el entorno va a unos 4.200 pasos/s por proceso porque \texttt{build\_obs} cuesta más que el propio simulador (140\,$\mu$s por paso); \texttt{SubprocVecEnv} con \emph{spawn} en Windows escala poco; las actualizaciones de PPO se llevan la mitad del tiempo de entrenamiento; y cada evaluación de 50 mapas cuesta casi tanto como entrenar los 25.000 pasos entre dos evaluaciones. A este ritmo, 1M de pasos son unos 21 min y 2M unos 42 min por semilla.
+
+\todo{Repetir la medida con \texttt{tools/bench\_train.py} en el Mac de Alberto y en el resto de máquinas del equipo.}
