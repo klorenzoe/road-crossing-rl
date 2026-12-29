@@ -90,6 +90,7 @@ make tb                                      # TensorBoard
 - Sin `--steps`, cada nivel usa el presupuesto del diseño: 1M en v0–v2 y 2M en v3.
 - Cualquier hiperparámetro se cambia sin tocar el YAML: `--hp learning_rate=1e-4 --hp n_epochs=5`.
 - Cada ejecución se guarda en `runs/<versión>/<algo>/seed_<n>/` (contrato C4): `model.zip`, `config.json` (incluye `pip freeze`), `eval.csv` (C5, una evaluación cada 25k pasos en los mapas 10.000–10.049), `tb/` y `meta.json`.
+- Las baselines se evalúan igual que un modelo: `evaluate_model(HeuristicPolicy(), "v0", map_seeds)`, con `from baselines import HeuristicPolicy, RandomPolicy`.
 - `run_matrix.py` salta las ejecuciones terminadas: si se corta, el mismo comando continúa.
 - `tune_optuna.py` guarda el estudio en `runs/optuna/` (se puede cortar y continuar) y escribe los mejores hiperparámetros en `configs/algos/ppo_tuned.yaml`.
 
@@ -147,8 +148,10 @@ road-crossing-rl/
 ├── train.py               entrenamiento (CLI --algo --level --seed --steps)
 ├── run_matrix.py          matriz algoritmo × nivel × semilla
 ├── tune_optuna.py         ajuste de PPO con Optuna
+├── baselines/             política aleatoria y heurística (solo ven la observación)
 ├── training/              común (semillas, entornos, C4), evaluación (C5), eval_run
 ├── tools/                 node_trace.mjs (arnés de Node), gen_parity.py, find_edge_cases.py, bench_sim.py
+├── tests/baselines/       tests de la política aleatoria y la heurística
 ├── tests/parity/          test_parity.py, edge_cases.json, traces/*.jsonl.gz
 ├── tests/sim/             tests unitarios del simulador
 ├── tests/train/           tests de la infraestructura de entrenamiento
