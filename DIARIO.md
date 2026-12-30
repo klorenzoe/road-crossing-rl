@@ -837,3 +837,42 @@ Frente a la hipótesis:
 - **Comparación entre versiones.** Decidido (Xabi): v0 no se repite con `ppo_ent`. v1 está medido con las dos configuraciones y sirve de puente: `ppo` cubre v0 y v1, y `ppo_ent`, de v1 en adelante. En la tabla hay que indicar la configuración de cada fila y no restar entre filas distintas (59,3 % en v0 y 47,6 % en v1 no son comparables). Si #14 necesitara esa cifra, serían algo más de media hora de cómputo.
 - **Ablación (#13).** Si se acuerda usar `ppo_ent` en los dos brazos, estas cinco semillas serían el brazo «progreso» y solo habría que entrenar las cinco de `v1_sparse`.
 - Avisar a Alberto de los cambios en `train.py`: también afectan a Optuna, que busca `ent_coef` constantes de 0,01 como máximo.
+
+---
+
+## 2026-12-30 · Hipótesis: PPO en v2, tres semillas (#12, Xabi)
+
+**Objetivo.** Medir PPO en v2 y ver si supera a la heurística. Respecto a v1 solo cambia el *speedup*: todo el tráfico va un 2 % más rápido por cada fila de la fila máxima, hasta el doble en la fila 50. El multiplicador está en la observación.
+
+**Paso de v1 a v2.** En v1, `ppo_ent` empata con la heurística en 500 mapas, y con la regla fijada eso basta para pasar.
+
+**Referencia, medida antes de lanzar** (v2, mapas 30.000–30.499):
+
+| Política | Éxito | Fila máxima media | Timeout | Llega a la fila 20 | Llega a la fila 40 |
+|---|---:|---:|---:|---:|---:|
+| Heurística, `depth=2` (el listón) | 5,0 % | 21,7 | 0,0 % | 49 % | 14 % |
+| Heurística, `depth=4` | 19,0 % | 26,6 | 0,0 % | 57 % | 30 % |
+| `ppo_ent` entrenado en v1, semillas 100–104 | 0,0–0,2 % | 18,6–19,5 | 2,4–5,6 % | 43–48 % | 2–4 % |
+
+- **Lo aprendido en v1 no llega a la meta en v2.** Los modelos de v1 cruzan bien las primeras filas, donde la velocidad es casi la de v1, y casi todos caen antes de la fila 40.
+- **El listón oficial es poco exigente aquí.** `depth=4` llega a la meta casi cuatro veces más, así que se compara también con ella, como ya se dijo en #11.
+
+**Qué se va a lanzar.** v2 con `ppo_ent.yaml` sin cambios, semillas 100–102, 1M pasos y evaluación cada 25k en los mapas 10.000–10.049. Las tres a la vez, con un hilo de torch y `--no-subproc`: unos 40 min. Resultados en `runs/v2/ppo_ent/seed_<n>/`. No hace falta tocar código. El calendario se eligió en v1 y no se ajusta para v2.
+
+**Hipótesis (escrita antes de lanzar).**
+- **Éxito final oficial** (media de las 3 últimas evaluaciones, tres semillas): en torno al 18 %, entre el 8 y el 30 %. Muy por debajo del 47,6 % de v1, porque en las últimas filas el tráfico va casi al doble y cada error se paga antes.
+- **En 500 mapas** (modelos finales): en torno al 18 %, entre el 8 y el 28 %. Por encima de `depth=2` (5,0 %) y sin poder distinguirse de `depth=4` (19,0 %).
+- **Fila máxima media** en los 500 mapas: entre 25 y 31.
+- **Despegue** (fila máxima media de 5 o más, sin volver a bajar): antes de los 350k pasos en las tres. Las primeras filas son casi iguales que en v1.
+- **Dónde muere:** al menos el 60 % de las partidas de los 500 mapas llega a la fila 20 y menos del 40 % llega a la 40. Lo difícil es el final, no el principio.
+- **Timeouts** en los 500 mapas: por debajo del 10 % en cada semilla.
+
+Si los modelos se quedan por debajo de la fila 20, como los de v1, la explicación de que lo difícil es el final está mal: el *speedup* estorbaría desde el principio.
+
+**Cómo se decide** (fijado antes de ver los resultados). La cifra del informe es la oficial. Para decidir se usa la diferencia de éxito en los 500 mapas, con su IC 95 % por bootstrap sobre mapas y semillas. Con tres semillas el intervalo se queda corto, así que se da también la diferencia de cada semilla por separado (McNemar exacto).
+- **Intervalo entero por encima de 0 frente a `depth=2`:** se pasa a v3 con `ppo_ent`. Si además queda entero por encima de 0 frente a `depth=4`, se dice que PPO supera a las dos. Si no, que supera al listón oficial, pero no a la heurística que mira más lejos.
+- **Intervalo que incluye el 0 o queda por debajo frente a `depth=2`:** no se pasa a v3 todavía. Se mira la causa y se decide con el equipo, sin abrir otra ronda de ajustes por mi cuenta.
+
+En la tabla va lo que salga. No se repite ninguna semilla, y los mapas 30.000–30.499 solo sirven para comparar.
+
+**Pendiente.** Lanzar las tres semillas con el commit de esta hipótesis y escribir el resultado.
