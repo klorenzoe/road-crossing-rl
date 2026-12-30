@@ -270,7 +270,7 @@ No son las cifras del informe: esas salen de los mapas 10.000–10.049 en #11.
 
 **Qué se hizo.**
 - `tools/eval_baselines.py`: evalúa `random`, `heuristic` (`depth=2`, el listón) y `heuristic_d4` en v0–v3, mapas 10.000–10.049, con `evaluate_model`. Tarda 19 s.
-- Guarda `runs/<nivel>/<política>/seed_0/eval_final.json`, que `analysis/stats.py` ya lee. La ruta está sin acordar con Mauro. `runs/` no va a git: las cifras quedan en esta entrada y el comando las regenera.
+- Guarda `runs/<nivel>/<política>/seed_0/eval_final.json`, que `analysis/stats.py` ya lee. Ruta acordada con Mauro. `runs/` no va a git: las cifras quedan en esta entrada y el comando las regenera.
 - Llama a `evaluate_model` mapa a mapa para saber también cuánto tarda el éxito más lento. Un test comprueba que el resultado es el mismo que evaluando todos los mapas de una vez.
 
 **Resultado.** 208 tests en verde (5 nuevos). Dos pasadas seguidas dan las mismas cifras. 50 mapas por celda:
@@ -300,4 +300,4 @@ Ningún episodio llegó al límite de 300 pasos (timeout: 0,0 % en las 12 celdas
 **Decisiones.**
 - **`max_steps` se queda en 300.** El éxito más lento tardó 140 pasos, menos de la mitad del límite, y no hay timeouts. No cambian los YAML ni la observación (que incluye los pasos restantes, divididos entre `max_steps`).
 
-**Pendiente.** Acordar con Mauro la ruta de los resultados y que las gráficas pinten estas líneas. Después, #12, empezando por v0.
+**Pendiente.** Que las gráficas pinten estas líneas (Mauro). Después, #12, empezando por v0.
