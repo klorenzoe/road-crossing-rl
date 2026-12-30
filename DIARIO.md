@@ -779,8 +779,61 @@ Las predicciones de la fase 1, en las semillas nuevas: sin recaída (el mínimo 
 
 En la tabla va lo que salga. No se cambia la configuración después ni se repite ninguna semilla.
 
+**Qué se hizo.**
+- Las cinco semillas, con el commit de la hipótesis (`4748be5`) y una sola vez cada una. Tardaron entre 33 y 41 min, hasta tres a la vez: algo menos de hora y cuarto en total.
+- `make eval` sobre los cinco modelos finales.
+- Los cinco modelos y la heurística (`depth=2`) en los 500 mapas (30.000–30.499), con la política determinista. La heurística acierta los mismos mapas que en la medida de `ppo`.
+
+**Resultado oficial** (50 mapas, 10.000–10.049). **47,6 % de éxito final**, IC 95 % por bootstrap sobre semillas: 43,5–50,5 % (con la t de Student, 42,0–53,2 %). La heurística logra un 40,0 % y `ppo`, un 8,3 %.
+
+| Semilla | Éxito final (3 últimas evaluaciones) | Fila máxima media | Timeout | Primera evaluación con ≥ 50 % | Éxito del modelo final |
+|---|---:|---:|---:|---:|---:|
+| 100 | 40,0 % | 33,5 | 8,0 % | nunca | 40,0 % |
+| 101 | 49,3 % | 35,9 | 8,0 % | 975k | 56,0 % |
+| 102 | 48,0 % | 35,1 | 11,3 % | 750k | 50,0 % |
+| 103 | 48,7 % | 35,8 | 4,0 % | 975k | 44,0 % |
+| 104 | 52,0 % | 35,5 | 3,3 % | 875k | 42,0 % |
+| **Media** | **47,6 %** | **35,2** | **6,9 %** | – | **46,4 %** |
+
+La tabla por versión usa las semillas 100–102: **45,8 %** en v1.
+
+**Resultado en los 500 mapas** (modelos finales):
+
+| Política | Éxito | Fila máxima media | Timeout | Éxito más lento | Solo acierta PPO / solo la heurística |
+|---|---:|---:|---:|---:|---:|
+| Heurística, `depth=2` | 53,2 % | 37,8 | 0,0 % | 136 pasos | – |
+| `ppo_ent`, semilla 100 | 49,2 % | 35,7 | 4,6 % | 273 pasos | 117 / 137 |
+| `ppo_ent`, semilla 101 | 53,6 % | 37,5 | 3,4 % | 248 pasos | 120 / 118 |
+| `ppo_ent`, semilla 102 | 48,0 % | 36,3 | 7,2 % | 284 pasos | 110 / 136 |
+| `ppo_ent`, semilla 103 | 41,8 % | 33,9 | 7,0 % | 277 pasos | 96 / 153 |
+| `ppo_ent`, semilla 104 | 56,2 % | 38,3 | 7,0 % | 287 pasos | 118 / 103 |
+| **`ppo_ent`, media** | **49,8 %** | **36,3** | **5,8 %** | – | – |
+| `ppo`, media | 8,2 % | 14,8 | 39,2 % | – | – |
+
+`ppo_ent` acierta **3,4 puntos menos** que la heurística (IC 95 % por bootstrap sobre mapas y semillas: de −10,3 a 3,2). Por separado, solo la 103 se distingue de ella, y es peor (McNemar exacto, p < 0,001; en las demás, p entre 0,11 y 0,95).
+
+Frente a la hipótesis:
+
+| Predicción | Resultado | ¿Se cumple? |
+|---|---|---|
+| Éxito oficial en torno al 50 %, entre el 44 y el 56 % | 47,6 % | Sí |
+| En 500 mapas, en torno al 51 %, entre el 46 y el 56 % | 49,8 % | Sí |
+| No se distingue de la heurística | −3,4 puntos (de −10,3 a 3,2) | Sí |
+| Las cinco pasan del 30 % en los 500 mapas | Entre el 41,8 y el 56,2 % | Sí |
+| Menos de 10 puntos entre la mejor y la peor | 14,4 puntos | No |
+| Al menos 35 puntos más que `ppo` | 41,6 puntos más | Sí |
+| Timeouts por debajo del 12 % en cada semilla | Entre el 3,4 y el 7,2 % | Sí |
+
+**Interpretación.**
+- **`ppo_ent` aprende v1 de forma fiable.** Pasa del 8,2 al 49,8 % en los mismos 500 mapas y con las mismas semillas, y ya no hay ninguna que se quede en el 0 %.
+- **Empata con la heurística; no la supera.** El intervalo deja abierto desde perder por 10 puntos hasta ganar por 3. Con la métrica oficial parece ganar (47,6 frente a 40,0 %), pero en esos 50 mapas la heurística sale peor de lo que es: en los 500 logra un 53,2 %. En el informe hay que dar las dos cifras.
+- **Las diferencias entre semillas no son solo ruido.** Entre la 103 y la 104 hay 14,4 puntos con 500 mapas. Las semillas de ajuste estaban más juntas (7 puntos), así que ahí me quedé corto.
+- **Falla distinto que la heurística:** cada uno resuelve entre 96 y 153 mapas que el otro no.
+
+**Decisión** (con la regla fijada antes). El intervalo incluye el 0: **empate. Se documenta y se pasa a v2 con `ppo_ent`.** No se repite ninguna semilla.
+
 **Pendiente.**
-- Lanzar las cinco semillas con el commit de esta hipótesis y escribir el resultado. Usar las 100–104 con `ppo_ent` está decidido (Xabi).
-- **Comparación entre versiones.** Si v0 se queda con `ppo` y v1 usa `ppo_ent`, la tabla mezcla el efecto del nivel con el de la configuración. Propuesta: medir también v0 con `ppo_ent` y las semillas 100–102 (algo más de media hora) y usar `ppo_ent` en v2 y v3.
+- Escribir la hipótesis de v2 antes de lanzar.
+- **Comparación entre versiones.** Decidido (Xabi): v0 no se repite con `ppo_ent`. v1 está medido con las dos configuraciones y sirve de puente: `ppo` cubre v0 y v1, y `ppo_ent`, de v1 en adelante. En la tabla hay que indicar la configuración de cada fila y no restar entre filas distintas (59,3 % en v0 y 47,6 % en v1 no son comparables). Si #14 necesitara esa cifra, serían algo más de media hora de cómputo.
 - **Ablación (#13).** Si se acuerda usar `ppo_ent` en los dos brazos, estas cinco semillas serían el brazo «progreso» y solo habría que entrenar las cinco de `v1_sparse`.
 - Avisar a Alberto de los cambios en `train.py`: también afectan a Optuna, que busca `ent_coef` constantes de 0,01 como máximo.
