@@ -351,3 +351,83 @@ Frente a la hipótesis:
 - **Es una sola semilla.** No dice nada de la variación entre semillas.
 
 **Pendiente.** Según la regla de arriba (entre el 40 y el 67 %), lanzar las semillas 101 y 102 en v0 con la misma configuración antes de sacar conclusiones o pasar a v1.
+
+---
+
+## 2026-12-30 · PPO en v0, tres semillas (#12, Xabi)
+
+**Objetivo.** Completar v0 con las semillas 101 y 102, como pedía la regla de la entrada anterior, y decidir si PPO supera a la heurística. La hipótesis es la misma de esa entrada.
+
+**Qué se hizo.**
+- `.\make.ps1 matrix ALGOS=ppo LEVELS=v0 SEEDS=101-102`, con el commit `8bbccc9` y sin cambios locales. La configuración es idéntica a la de la semilla 100. Tardaron 17,6 y 17,9 min.
+- `make eval` sobre los dos modelos finales.
+- **Medida extra, decidida después de ver los resultados:** los tres modelos finales y la heurística (`depth=2`) en 500 mapas que no se habían usado nunca (30.000–30.499), con la política determinista. Con 50 mapas no se distinguían.
+
+**Resultado oficial** (50 mapas, 10.000–10.049). **59,3 % de éxito final**, IC 95 % por bootstrap sobre semillas: 54,7–66,0 %. La heurística logra un 54,0 %.
+
+| Semilla | Éxito final (3 últimas evaluaciones) | Fila máxima media | Timeout | Primera evaluación con ≥ 50 % | Éxito del modelo final |
+|---|---:|---:|---:|---:|---:|
+| 100 | 57,3 % | 37,0 | 4,7 % | 275k | 60,0 % |
+| 101 | 66,0 % | 41,0 | 2,7 % | 475k | 68,0 % |
+| 102 | 54,7 % | 38,1 | 5,3 % | 400k | 76,0 % |
+| **Media** | **59,3 %** | **38,7** | **4,2 %** | – | **68,0 %** |
+
+Con 3 semillas, el bootstrap solo puede moverse entre la peor y la mejor, así que ese intervalo se queda corto. Con la t de Student sale 44,6–74,1 %.
+
+**Resultado en 500 mapas nuevos** (modelos finales):
+
+| Política | Éxito | Fila máxima media | Timeout | Éxito más lento | Solo acierta PPO / solo la heurística |
+|---|---:|---:|---:|---:|---:|
+| Heurística, `depth=2` | 55,0 % | 37,6 | 0,0 % | 186 pasos | – |
+| PPO, semilla 100 | 67,2 % | 40,9 | 2,8 % | 257 pasos | 154 / 93 |
+| PPO, semilla 101 | 67,2 % | 41,0 | 1,4 % | 248 pasos | 150 / 89 |
+| PPO, semilla 102 | 67,4 % | 41,5 | 2,4 % | 292 pasos | 148 / 86 |
+
+PPO acierta **12,3 puntos más** que la heurística (IC 95 % por bootstrap sobre mapas y semillas: 6,9–17,5). La ventaja aparece en cada semilla por separado (McNemar exacto, p < 0,001 en las tres).
+
+**Interpretación.**
+- **Con la métrica oficial no se llega al umbral del 67 %** que nos habíamos puesto para decir «supera claramente». La media se queda en el 59,3 %.
+- **Con 500 mapas, PPO sí supera a la heurística**, y por un margen que no se explica por el azar. El umbral era muy exigente: pedía superar el extremo alto de un intervalo hecho con solo 50 mapas.
+- **La hipótesis se quedó corta.** Esperaba en torno al 40 % y que no superase claramente a la heurística. Lo primero falla (59,3 %), y lo segundo solo se sostiene con la métrica oficial.
+- **Las diferencias entre semillas son sobre todo ruido de los 50 mapas.** Los modelos finales van del 60 al 76 % en ellos, y del 67,2 al 67,4 % en los 500. En el informe no hay que leer nada en que una semilla salga mejor que otra.
+- **Salir de «quedarse quieto» depende de la semilla:** la última evaluación con un 50 % o más de timeouts fue a los 50k (100), 225k (101) y 150k (102).
+- **`max_steps = 300` va más justo de lo que parecía.** En 500 mapas, el éxito más lento tardó 292 pasos y hay entre un 1,4 y un 2,8 % de timeouts. Subirlo podría ganar, como mucho, esos puntos. No lo cambio: obligaría a repetir las baselines y todo lo entrenado.
+
+**Decisiones.** La cifra del informe para v0 es la oficial (59,3 %), porque es la métrica que fijamos antes. Los 500 mapas se dan como comprobación aparte y diciendo que se decidió después.
+
+**Pendiente.** Decidir si se pasa a v1. Propuesta: sí, porque v0 queda por encima de la heurística en la medida más precisa que tenemos. Antes de lanzar v1 (semillas 100–104) hay que escribir su hipótesis.
+
+---
+
+## 2026-12-30 · PPO en v1, cinco semillas (#12, Xabi)
+
+**Objetivo.** Medir PPO en v1, donde los vehículos van a velocidad normal (en v0 van al 60 %), y ver si supera a la heurística. Es lo único que cambia entre los dos niveles. Se lanzan las semillas 100–104: las 100–102 van a la tabla por versión, y las cinco son el brazo «progreso» de la ablación (#13).
+
+**Paso de v0 a v1.** En v0, PPO supera a la heurística en 500 mapas nuevos, aunque no llegó al umbral del 67 % con la métrica oficial (entrada anterior). Con eso se pasa a v1.
+
+**Referencia, medida antes de lanzar** (v1, los mismos 500 mapas, 30.000–30.499):
+
+| Política | Éxito | Fila máxima media |
+|---|---:|---:|
+| Heurística, `depth=2` | 53,2 % | 37,8 |
+| PPO entrenado en v0, semilla 100 | 11,8 % | 21,1 |
+| PPO entrenado en v0, semilla 101 | 5,6 % | 17,1 |
+| PPO entrenado en v0, semilla 102 | 14,6 % | 22,7 |
+
+- Lo aprendido en v0 no sirve tal cual en v1: PPO se ajusta a la velocidad con la que entrena.
+- La heurística pierde menos de lo que parecía: 1,8 puntos respecto a v0 en 500 mapas. Con los 50 oficiales eran 14 (del 54,0 al 40,0 %).
+
+**Hipótesis (escrita antes de lanzar).** `ppo.yaml` sin cambios, 1M pasos por semilla, evaluación cada 25k en los mapas 10.000–10.049:
+- **Éxito final oficial** (media de las 3 últimas evaluaciones, cinco semillas): en torno al 45 %, entre el 30 y el 60 %. En v0 fue del 59,3 %. Baja porque con vehículos más rápidos hay menos margen para cronometrar el cruce.
+- **En 500 mapas** (modelos finales): en torno al 55 %, entre el 45 y el 65 %. La ventaja sobre la heurística se reduce mucho desde los 12,3 puntos de v0, y no espero poder distinguirla de cero.
+- **Aprende más despacio que en v0:** la primera evaluación con un 50 % de éxito llega después de los 400k pasos en la mayoría de las semillas (en v0, a los 275k, 475k y 400k), y alguna puede no alcanzarlo.
+- **Quedarse quieto:** todas las semillas salen de esa fase antes de los 400k pasos y acaban con menos de un 10 % de timeouts.
+- **Entre semillas:** menos de 10 puntos entre la mejor y la peor en los 500 mapas.
+- **Tiempo:** unos 18 min por semilla, hora y media en total.
+
+**Cómo se decide** (fijado antes de ver los resultados). La cifra del informe es la oficial. Para decidir se usa la diferencia de éxito entre PPO y la heurística en los 500 mapas, con su IC 95 % por bootstrap sobre mapas y semillas, porque en v0 vimos que con 50 mapas hay demasiado ruido:
+- **Intervalo entero por encima de 0:** PPO supera a la heurística. Se pasa a v2.
+- **Intervalo que incluye el 0:** empate. Se documenta y se pasa a v2 con la configuración por defecto. Aparte, se prueba en v1 un `ent_coef` mayor con las semillas 0–1.
+- **Intervalo entero por debajo de 0:** no se pasa a v2 todavía. Primero se prueba `ent_coef` y, si no basta, que «quieto» dure 0,1 s, siempre con las semillas 0–1.
+
+En ningún caso se relanzan las semillas 100–104. Los mapas 30.000–30.499 solo sirven para comparar, nunca para ajustar.
