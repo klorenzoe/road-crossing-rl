@@ -261,3 +261,43 @@ No son las cifras del informe: esas salen de los mapas 10.000–10.049 en #11.
 - No tiene en cuenta la cámara, porque apenas causa muertes.
 
 **Pendiente.** #11: cifras oficiales en v0–v3 y `max_steps`. En el prototipo, el éxito más lento tardó 141 pasos, así que 300 parece suficiente.
+
+---
+
+## 2026-12-30 · Cifras oficiales de las baselines y `max_steps` (#11, Xabi)
+
+**Objetivo.** Medir la política aleatoria y la heurística en los mapas de reporte: son las líneas de referencia de las gráficas y el listón que PPO tiene que superar en cada versión (#12). Con esas partidas, decidir si `max_steps = 300` deja margen.
+
+**Qué se hizo.**
+- `tools/eval_baselines.py`: evalúa `random`, `heuristic` (`depth=2`, el listón) y `heuristic_d4` en v0–v3, mapas 10.000–10.049, con `evaluate_model`. Tarda 19 s.
+- Guarda `runs/<nivel>/<política>/seed_0/eval_final.json`, que `analysis/stats.py` ya lee. La ruta está sin acordar con Mauro. `runs/` no va a git: las cifras quedan en esta entrada y el comando las regenera.
+- Llama a `evaluate_model` mapa a mapa para saber también cuánto tarda el éxito más lento. Un test comprueba que el resultado es el mismo que evaluando todos los mapas de una vez.
+
+**Resultado.** 208 tests en verde (5 nuevos). Dos pasadas seguidas dan las mismas cifras. 50 mapas por celda:
+
+| Nivel | Política | Éxito | Fila máxima media | Muerte por coche | Por camión | Por cámara | Éxito más lento |
+|---|---|---:|---:|---:|---:|---:|---:|
+| v0 | Aleatoria | 0,0 % | 1,4 | 40,0 % | 60,0 % | 0,0 % | – |
+| v0 | Heurística, `depth=2` | 54,0 % | 37,4 | 26,0 % | 20,0 % | 0,0 % | 140 pasos |
+| v0 | Heurística, `depth=4` | 54,0 % | 37,4 | 26,0 % | 20,0 % | 0,0 % | 140 pasos |
+| v1 | Aleatoria | 0,0 % | 1,6 | 36,0 % | 64,0 % | 0,0 % | – |
+| v1 | Heurística, `depth=2` | 40,0 % | 32,6 | 28,0 % | 32,0 % | 0,0 % | 126 pasos |
+| v1 | Heurística, `depth=4` | 42,0 % | 32,9 | 26,0 % | 32,0 % | 0,0 % | 126 pasos |
+| v2 | Aleatoria | 0,0 % | 1,6 | 30,0 % | 70,0 % | 0,0 % | – |
+| v2 | Heurística, `depth=2` | 4,0 % | 22,7 | 50,0 % | 46,0 % | 0,0 % | 91 pasos |
+| v2 | Heurística, `depth=4` | 26,0 % | 28,5 | 40,0 % | 34,0 % | 0,0 % | 102 pasos |
+| v3 | Aleatoria | 0,0 % | 1,3 | 40,0 % | 54,0 % | 6,0 % | – |
+| v3 | Heurística, `depth=2` | 4,0 % | 22,7 | 50,0 % | 46,0 % | 0,0 % | 91 pasos |
+| v3 | Heurística, `depth=4` | 26,0 % | 28,5 | 40,0 % | 34,0 % | 0,0 % | 102 pasos |
+
+Ningún episodio llegó al límite de 300 pasos (timeout: 0,0 % en las 12 celdas).
+
+**Lo que aprendimos.**
+- **El listón de PPO es 54,0 % en v0, 40,0 % en v1 y 4,0 % en v2 y v3.** Con 50 mapas la incertidumbre es grande. El IC 95 % (Wilson, sobre mapas) va de 40,4 a 67,0 % en v0, de 27,6 a 53,8 % en v1 y de 1,1 a 13,5 % en v2 y v3.
+- **Se repite el patrón de los mapas de ajuste:** el éxito se hunde con el speedup (v1 → v2), y la cámara no cambia nada para la heurística (v2 y v3 dan las mismas cifras).
+- **Mirar más lejos solo se nota con speedup:** `depth=4` pasa del 4,0 % al 26,0 % en v2 y v3, y en v0 y v1 da casi lo mismo que `depth=2`. En v2 y v3, superar solo el 4,0 % es poco exigente, así que conviene comparar PPO también con `depth=4`.
+
+**Decisiones.**
+- **`max_steps` se queda en 300.** El éxito más lento tardó 140 pasos, menos de la mitad del límite, y no hay timeouts. No cambian los YAML ni la observación (que incluye los pasos restantes, divididos entre `max_steps`).
+
+**Pendiente.** Acordar con Mauro la ruta de los resultados y que las gráficas pinten estas líneas. Después, #12, empezando por v0.
