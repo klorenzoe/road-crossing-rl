@@ -227,3 +227,37 @@ Completar la parte asignada a Mauro: evaluación oficial en los 50 mapas fijos, 
 **Pendiente.**
 - Que alguien con Windows ejecute `.\setup.ps1` (o `pip install -r requirements.txt`) y `.\make.ps1 report` para confirmar que compila allí.
 - Rellenar los `\todo{...}` según lleguen los resultados (`grep -rn "todo{" latex_report/`) y añadir las gráficas en `latex_report/figuras/`.
+
+---
+
+## 2026-12-28 · Baselines: política aleatoria y heurística (#10, Xabi)
+
+**Objetivo.** Tener el suelo y el listón con los que se compara PPO, evaluables con la misma función que los modelos entrenados, y comprobar que la observación tiene información suficiente para cruzar.
+
+**Qué se hizo.**
+- `baselines/random_policy.py`: `RandomPolicy(seed)`, uniforme entre las 5 acciones y reproducible.
+- `baselines/heuristic.py`: `HeuristicPolicy(depth=2)`. Solo usa los 361 valores de la observación. Reconstruye la posición de los vehículos en px a partir de la ocupación, busca la ruta más corta entre los árboles visibles y elige la primera acción que sobrevive `depth` saltos de 0,2 s si los vehículos mantienen su velocidad.
+- Las dos tienen la interfaz `predict` de SB3, así que `evaluate_model` las acepta sin cambios.
+- `tests/baselines/` (31 tests): interfaz, reproducibilidad, casos a mano (avanzar, esperar, apartarse, rodear árboles), ninguna acción contra un árbol o un borde, e intervalos reconstruidos frente a los del simulador.
+
+**Resultado.** 203 tests en verde en total. En los 50 mapas de **ajuste** (20.000–20.049), éxito / fila máxima media:
+
+| Política | v0 | v1 | v2 | v3 |
+|---|---:|---:|---:|---:|
+| Aleatoria | 0 % / 1,5 | 0 % / 1,5 | 0 % / 1,6 | 0 % / 1,4 |
+| Heurística, `depth=2` | 66 % / 42,5 | 48 % / 36,1 | 4 % / 20,3 | 4 % / 20,3 |
+| Heurística, `depth=4` | 68 % / 43,3 | 50 % / 36,6 | 14 % / 25,0 | 14 % / 25,0 |
+
+No son las cifras del informe: esas salen de los mapas 10.000–10.049 en #11.
+
+**Lo que aprendimos.**
+- **La observación basta para cruzar** en v0 y v1: una regla fija, sin ver el simulador, llega a la meta en la mitad de los mapas o más.
+- **Lo que más cuesta es el speedup, no la cámara.** El éxito cae del 48 % al 4 % de v1 a v2, y v3 da casi lo mismo que v2 (como mucho, 1 muerte por cámara en 50 mapas).
+- **Casi todas las muertes son callejones sin salida.** En el prototipo, 45 de las 48 muertes de v3 con `depth=2` llegaron cuando ya no quedaba ninguna acción segura. Los pocos fallos de predicción que se miraron fueron en las columnas ±8, donde puede entrar un vehículo que la observación todavía no muestra.
+
+**Decisiones.**
+- `depth=2` (+0,2 y +0,4 s, lo que pide #10) es el listón oficial. `depth=4` se da como referencia extra.
+- La heurística se ha probado solo en mapas de ajuste, para no diseñarla mirando los de reporte.
+- No tiene en cuenta la cámara, porque apenas causa muertes.
+
+**Pendiente.** #11: cifras oficiales en v0–v3 y `max_steps`. En el prototipo, el éxito más lento tardó 141 pasos, así que 300 parece suficiente.
