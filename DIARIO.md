@@ -600,4 +600,97 @@ No se añaden valores ni semillas después de ver los resultados.
 
 **Si no funciona.** La regla de la entrada anterior pasa a que «quieto» dure 0,1 s. Con este diagnóstico propongo cambiar el orden y probar antes **2M pasos desde cero** en v1, con las semillas 0–1 y sin tocar nada más (unos 45–60 min por semilla). Comprueba directamente si a las malas les faltaba tiempo, no cambia el MDP y es la referencia que haría falta para partir de v0. Está por decidir.
 
-**Pendiente.** Lanzar las cuatro ejecuciones con el commit de esta hipótesis y escribir el resultado.
+**Qué se hizo.**
+- Las cuatro ejecuciones, con el commit de la hipótesis (`32777e0`) y sin cambios en el código. Tardaron 23,5 y 19,9 min (0,03) y 32,0 y 32,2 min (0,1), unos 45 min en total porque se solaparon.
+- Las de 0,1 se lanzaron con `--no-subproc`, porque otra ejecución con 8 procesos no cabía en memoria. Antes se repitieron así los primeros 25k pasos de 0,03 con la semilla 0, y la evaluación salió idéntica.
+- Los cuatro modelos finales, los cinco de referencia y la heurística, en los 200 mapas de ajuste (20.000–20.199).
+
+**Resultado.** Ninguna semilla llega al 25 % que pedía el criterio.
+
+| `ent_coef` | Semilla | Éxito (200 mapas) | Fila máxima media | Timeout | Despegue | Éxito en `eval.csv` (3 últimas) |
+|---|---|---:|---:|---:|---:|---:|
+| 0,03 | 0 | 23,0 % | 28,8 | 27,5 % | 450k | 28,0 % |
+| 0,03 | 1 | 20,0 % | 27,1 | 28,5 % | 600k | 17,3 % |
+| 0,1 | 0 | 20,0 % | 28,1 | 23,0 % | 100k | 21,3 % |
+| 0,1 | 1 | 18,5 % | 26,6 | 27,5 % | 175k | 15,3 % |
+| 0,01 (referencia) | 100, 101, 102 y 104 | 0,0 % | 8,3–13,8 | 40,5–56,0 % | 900k–975k | 0,0 % |
+| 0,01 (referencia) | 103 | 35,5 % | 32,7 | 10,0 % | 325k | 41,3 % |
+| Heurística, `depth=2` | – | 51,5 % | 36,5 | 0,0 % | – | – |
+
+Frente a la hipótesis:
+
+| Predicción | Resultado | ¿Se cumple? |
+|---|---|---|
+| Ningún valor funciona según el criterio | Ninguna semilla llega al 25 % | Sí |
+| Entropía entre 1,0 y 1,2 con 0,03 | Entre 1,07 y 1,19 antes de despegar | Sí |
+| Entropía por encima de 1,2 con 0,1 | 1,26 y 1,27 | Sí |
+| Con 0,03, alguna semilla despega después de los 600k | A los 450k y a los 600k justos | No, por poco |
+| Con 0,1, ninguna despega antes de 1M | A los 100k y a los 175k | No |
+| Timeouts por encima del 40 % en las que no aprendan | Entre el 22,0 y el 28,0 % | No |
+
+**Interpretación.**
+- **La predicción principal se cumple, pero mi explicación estaba mal.** Dije que más entropía no ayudaría y podría retrasar el despegue. Ha pasado lo contrario: las cuatro despegan antes que las cuatro malas, y cuanto mayor es `ent_coef`, antes lo hacen.
+- **`ent_coef` saca a PPO del atasco, pero no le enseña a llegar a la meta.** Las cuatro logran entre un 18,5 y un 23,0 %, cuando cuatro de las cinco de referencia se quedan en el 0 %. A cambio, ninguna alcanza a la 103, y todas siguen lejos de la heurística.
+- **Con 0,1 despega pronto y se estanca.** La fila máxima media ya supera 20 a los 250k y 350k pasos y acaba en torno a 25–27. Es posible que tanta entropía impida afinar el cruce: la política con la que entrena sigue eligiendo muchas acciones al azar y su retorno no pasa de 0,3, frente a 1,4–1,6 con 0,03. No está probado.
+- **El umbral está cerca.** Con 200 mapas, el 23,0 % de 0,03 tiene un margen de unos ±6 puntos, así que no se distingue del 25 %. No lo cambio después de ver los resultados.
+- **Son dos semillas por valor.** La mejora en el despegue es consistente, pero no sirve para elegir entre 0,03 y 0,1.
+
+**Decisión** (con la regla fijada antes). **`ent_coef` constante se descarta y `ppo.yaml` se queda en 0,01.** No se añaden valores ni semillas a este experimento.
+
+**Pendiente.** Decidir el siguiente ajuste en v1. Hay tres opciones, y cada una necesita su hipótesis antes de lanzar:
+- **`ent_coef` decreciente**, de 0,1 a 0,01 a lo largo del entrenamiento: alto para salir del atasco y bajo para afinar. Es la que sugieren estos datos, pero sale de haberlos visto, así que habría que confirmarla con semillas nuevas. Hay que añadir un *callback* a `train.py`.
+- **2M pasos desde cero** con 0,01, como se proponía arriba.
+- **«Quieto» de 0,1 s**, lo que decía la regla original. Cambia el MDP.
+
+---
+
+## 2026-12-30 · Hipótesis: `ent_coef` decreciente en v1 (#12, Xabi)
+
+**Objetivo.** Ver si empezar con `ent_coef` alto y bajarlo durante el entrenamiento junta lo bueno de los dos extremos: salir pronto del atasco, como con 0,1, y afinar el cruce, como la semilla 103 con 0,01. La idea sale de los resultados de la entrada anterior, así que lo que se vea con las semillas 0–1 hay que confirmarlo con semillas nuevas.
+
+**Diagnóstico previo.** Los modelos ya entrenados, en 50 mapas de ajuste (20.000–20.049). «Determinista» elige siempre la acción más probable, como en la evaluación. «Con sorteo» elige según las probabilidades, como al entrenar:
+
+| Modelo | Entropía | Éxito determinista | Éxito con sorteo | Filas por muerte, determinista | Filas por muerte, con sorteo |
+|---|---:|---:|---:|---:|---:|
+| 0,1, semilla 0 | 1,2 | 28 % | 2 % | 52,2 | 13,5 |
+| 0,1, semilla 1 | 1,2 | 20 % | 0 % | 51,5 | 10,4 |
+| 0,03, semilla 0 | 0,8 | 22 % | 6 % | 45,2 | 27,1 |
+| 0,03, semilla 1 | 0,9 | 20 % | 6 % | 38,0 | 30,9 |
+| 0,01, semilla 103 | 0,5 | 30 % | 28 % | 47,4 | 43,5 |
+
+- **Con 0,1, el sorteo de acciones mata al agente mientras entrena.** Cruza entre 10 y 14 filas por muerte, casi el punto en que avanzar deja de compensar (10), y rara vez llega lejos. Así aprende poco de las filas altas y de la meta.
+- **En la 103 el sorteo apenas cuesta nada**, porque su entropía es baja.
+- Esto apoya bajar `ent_coef` después del despegue, pero no prueba que baste: son 50 mapas por modelo.
+
+**Qué se va a lanzar.** v1 con `ppo.yaml`, 1M pasos, cambiando solo `ent_coef`:
+- **Calendario:** baja en línea recta de 0,1 a 0,01 durante los primeros 500k pasos y se queda en 0,01 los otros 500k. Con 0,1 constante, las dos semillas despegaron antes de los 175k; en ese punto el calendario va por 0,07. La 103 necesitó 300k pasos desde el despegue hasta el 30 % de éxito, y aquí quedan 500k con 0,01.
+- **Fase 1:** semillas 0 y 1, las mismas que con 0,03 y 0,1.
+- **Fase 2, solo si la 1 sale bien:** semillas 2, 3 y 4, que no se han usado nunca. Las 100–104 no se relanzan.
+- **Carpeta:** `runs_ent/dec/`.
+- **Tiempo:** unos 35 min la fase 1 y unos 45 la fase 2, en paralelo hasta donde dé la memoria.
+
+**Cambio de código** (`train.py` y `training/evaluation.py`, de Alberto). SB3 no admite un calendario para `ent_coef`, pero lee `self.ent_coef` en cada actualización, así que un *callback* nuevo (`EntCoefSchedule`) lo cambia antes de cada una. Se activa con `--ent-final 0.01 --ent-decay-steps 5e5`, queda guardado en `config.json` (`ent_schedule`) y el valor se registra en TensorBoard (`train/ent_coef`). Sin esas opciones nada cambia: 25k pasos en v1 dan los mismos pesos y el mismo `eval.csv` que antes. Tres tests nuevos; pasan los 218.
+
+**Hipótesis (escrita antes de lanzar).**
+- **Despegue** (fila máxima media de 5 o más, sin volver a bajar): las dos semillas antes de los 300k pasos.
+- **Sin recaída:** al bajar `ent_coef` no vuelven al atasco. Desde los 500k, la fila máxima media no baja de 15 en ninguna evaluación.
+- **Entropía** (media de los últimos 200k pasos): entre 0,4 y 0,6, como en las semillas que aprenden con 0,01.
+- **Éxito del modelo final** (200 mapas): en torno al 33 %, entre el 25 y el 42 %. Mejor que con `ent_coef` constante (18,5–23,0 %) y por debajo de la heurística (51,5 %).
+- **Timeouts del modelo final** (200 mapas): por debajo del 15 % (con 0,03 y 0,1 constantes, entre el 23,0 y el 28,5 %).
+
+Si la entropía baja de 0,6 y el éxito sigue en el 23 % o menos, la explicación del sorteo está mal: el estancamiento no venía de ahí.
+
+**Cómo se decide** (fijado antes de lanzar). Igual que en la entrada anterior: éxito del modelo final, determinista, en los mapas 20.000–20.199. El listón de cada semilla sube del 25 al **30 %**, para que superarlo sea mejorar los valores constantes y no repetirlos: el mejor de ellos, con un 23,0 %, tiene un margen de unos ±6 puntos.
+- **Fase 1, llegan las dos semillas:** se lanza la fase 2.
+- **Fase 1, llega una o ninguna:** se descarta y no se lanza la fase 2.
+- **Fase 2, llegan al menos 4 de las 5 semillas (0–4):** el calendario funciona y se propone como configuración de PPO para v1. Con 0,01 llega una de cada cinco, así que superar las dos fases por azar tendría una probabilidad de alrededor del 0,4 %.
+- **Fase 2, llegan 3 o menos:** no es fiable y se descarta.
+
+No se cambian el calendario, el listón ni las semillas después de ver los resultados. Superar el criterio no es superar a la heurística: eso se mide aparte.
+
+**Si no funciona.** Se pasa a 2M pasos desde cero con 0,01, la opción que ya estaba propuesta. No se prueban más variantes de `ent_coef`: con las mismas semillas y los mismos mapas, a la larga alguna saldría bien por azar.
+
+**Pendiente.**
+- Lanzar la fase 1 con el commit de esta hipótesis y escribir el resultado.
+- Avisar a Alberto del cambio en `train.py`.
+- Si se adopta, decidir cómo se reporta v1 y qué pasa con la ablación (#13), que usa `ppo.yaml` en sus dos brazos.
