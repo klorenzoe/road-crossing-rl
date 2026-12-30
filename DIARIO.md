@@ -690,7 +690,39 @@ No se cambian el calendario, el listón ni las semillas después de ver los resu
 
 **Si no funciona.** Se pasa a 2M pasos desde cero con 0,01, la opción que ya estaba propuesta. No se prueban más variantes de `ent_coef`: con las mismas semillas y los mismos mapas, a la larga alguna saldría bien por azar.
 
+**Qué se hizo (fase 1).** Las semillas 0 y 1, a la vez y con el commit de la hipótesis (`2d26d2f`). Tardaron 22,7 y 22,6 min. Se usó `--no-subproc` y un hilo de torch, como con 0,1 constante. Después, los dos modelos finales en los 200 mapas de ajuste (20.000–20.199).
+
+**Resultado (fase 1).** Las dos semillas pasan del 30 %.
+
+| `ent_coef` | Semilla | Éxito (200 mapas) | Fila máxima media | Timeout | Despegue | Éxito en `eval.csv` (3 últimas) |
+|---|---|---:|---:|---:|---:|---:|
+| De 0,1 a 0,01 | 0 | 46,5 % | 35,2 | 5,0 % | 225k | 46,0 % |
+| De 0,1 a 0,01 | 1 | 49,5 % | 36,2 | 7,5 % | 175k | 50,7 % |
+| 0,03 constante | 0 y 1 | 23,0 y 20,0 % | 28,8 y 27,1 | 27,5 y 28,5 % | 450k y 600k | 28,0 y 17,3 % |
+| 0,1 constante | 0 y 1 | 20,0 y 18,5 % | 28,1 y 26,6 | 23,0 y 27,5 % | 100k y 175k | 21,3 y 15,3 % |
+| 0,01 constante | 103 (la mejor de cinco) | 35,5 % | 32,7 | 10,0 % | 325k | 41,3 % |
+| Heurística, `depth=2` | – | 51,5 % | 36,5 | 0,0 % | – | – |
+
+Frente a la hipótesis:
+
+| Predicción | Resultado | ¿Se cumple? |
+|---|---|---|
+| Las dos despegan antes de los 300k | A los 225k y 175k | Sí |
+| Sin recaída: fila máxima media de 15 o más desde los 500k | El mínimo es 25,2 y 26,5 | Sí |
+| Entropía final entre 0,4 y 0,6 | 0,48 y 0,50 | Sí |
+| Éxito en torno al 33 %, entre el 25 y el 42 % | 46,5 y 49,5 % | No: sale mejor |
+| Timeouts por debajo del 15 % | 5,0 y 7,5 % | Sí |
+
+**Interpretación (fase 1).**
+- **El calendario junta las dos ventajas:** despega pronto y sigue mejorando cuando baja la entropía. Con las mismas semillas, el éxito es más del doble que con `ent_coef` constante.
+- **La explicación del sorteo aguanta**, aunque dos semillas no la prueban.
+- **Se acerca a la heurística, pero no la supera.** De media queda 3,5 puntos por debajo en estos 200 mapas, y con dos semillas no se puede decir si es una diferencia real.
+- **Puede que aún le falten pasos:** en las dos, las 3 últimas evaluaciones están entre las seis mejores de la curva.
+- **Es un resultado de ajuste, no del informe.** La idea salió de estas mismas semillas y mapas; la confirmación es la fase 2.
+
+**Decisión** (con la regla fijada antes). Llegan las dos semillas: **toca la fase 2**, con las semillas 2, 3 y 4, el mismo calendario y el mismo listón. Hacen falta al menos 4 de las 5, es decir, que lleguen 2 de las 3 nuevas.
+
 **Pendiente.**
-- Lanzar la fase 1 con el commit de esta hipótesis y escribir el resultado.
+- Lanzar la fase 2 y escribir su resultado.
 - Avisar a Alberto del cambio en `train.py`.
 - Si se adopta, decidir cómo se reporta v1 y qué pasa con la ablación (#13), que usa `ppo.yaml` en sus dos brazos.
