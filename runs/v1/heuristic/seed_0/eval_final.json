@@ -1,0 +1,14 @@
+{
+  "level": "v1",
+  "n_maps": 50,
+  "created": "2026-12-30T11:10:47+01:00",
+  "success_rate": 0.4,
+  "mean_max_row": 32.58,
+  "mean_return": 3.0579999999999994,
+  "mean_len": 63.5,
+  "death_car": 0.28,
+  "death_truck": 0.32,
+  "death_camera": 0.0,
+  "timeout": 0.0,
+  "max_success_len": 126
+}

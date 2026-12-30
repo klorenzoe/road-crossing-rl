@@ -332,3 +332,24 @@ Ningún episodio llegó al límite de 300 pasos (timeout: 0,0 % en las 12 celdas
 
 **Pendiente.** Regenerar `analysis/summary.json` y las gráficas cuando estén disponibles en `runs/` los `eval_final.json` oficiales.
 
+---
+
+## 2026-12-30 · Resultados ligeros de `runs/` en git (#27, Xabi)
+
+**Objetivo.** Que cualquiera del equipo pueda generar las gráficas del informe con las ejecuciones de los cuatro. Hasta ahora git ignoraba `runs/` entera y cada uno tenía solo las suyas.
+
+**Qué se hizo.**
+- `.gitignore`: de `runs/` se suben `config.json`, `eval.csv` y `meta.json` de las semillas de reporte (100–104), y todos los `eval_final.json`. `model.zip`, `tb/`, los logs y las pruebas con semillas 0–1 siguen en local. También se ignora `runs_*/`.
+- Se suben los 12 `eval_final.json` de las baselines (#11). Esto cambia lo que decía la entrada de #11 («`runs/` no va a git»).
+- Salen de git `runs_full/` y `runs_pilot/` (19 archivos, unos 7 MB). Eran pruebas con otra configuración y no valen como resultados finales. Siguen en el historial.
+- README y diseño actualizados.
+
+**Resultado.** Con las reglas nuevas aplicadas a una carpeta `runs/` completa, solo pasan los archivos previstos: ningún modelo, log ni prueba con semillas 0–1, salvo los `eval_final.json`.
+
+**Lo que aprendimos.** Se simuló en un clon temporal qué les pasa a los resultados locales:
+- Al cambiar a una rama anterior a unos resultados ya subidos, git quita su `meta.json` y deja `model.zip`. `run_matrix.py` lo tomaría por una ejecución a medias y la repetiría desde cero.
+- Al hacer pull, git sobrescribe sin avisar un resultado local distinto del subido. Por eso cada ejecución la lanza y la sube una sola persona.
+
+**Decisiones.** Propuesta en #27, aprobada por el equipo. El modelo de la demo irá en una Release de GitHub.
+
+**Pendiente.** Subir las ejecuciones de PPO de #12 en su propio PR.
