@@ -748,3 +748,39 @@ Las predicciones de la fase 1, en las semillas nuevas: sin recaída (el mínimo 
 - **Cómo se reporta v1.** Propuesta: configuración nueva con su propio nombre y carpeta, semillas 100–104, escribiendo antes la hipótesis. El 8,3 % de `ppo` se mantiene en el informe al lado: no se sustituye. Hay que acordarlo, porque la regla era no relanzar esas semillas, y se fijó para `ppo` por defecto.
 - **La ablación (#13).** Con `ppo.yaml`, su brazo «progreso» está casi en el 0 %. Con el calendario en los dos brazos habría margen para comparar.
 - Avisar a Alberto del cambio en `train.py`.
+
+---
+
+## 2026-12-30 · Hipótesis: PPO con `ent_coef` decreciente en v1, semillas de reporte (#12, Xabi)
+
+**Objetivo.** Medir en v1, con las semillas de reporte y los mapas oficiales, la configuración confirmada en la entrada anterior, y ver si supera a la heurística. Es la cifra que iría al informe.
+
+**Por qué se usan otra vez las semillas 100–104.** La regla de no relanzarlas evita repetir una configuración hasta que salga bien. Aquí la configuración es otra, se eligió solo con las semillas 0–4 y los mapas de ajuste, y se lanza una sola vez. Los resultados de `ppo` (8,3 %) no se borran ni se sustituyen: el informe enseña los dos y cuenta cómo se llegó del uno al otro.
+
+**Qué se va a lanzar.**
+- **Configuración nueva, `ppo_ent`** (`configs/algos/ppo_ent.yaml`): igual que `ppo.yaml`, pero con `ent_coef` de 0,1 a 0,01 durante los primeros 500k pasos y 0,01 después. `ppo.yaml` no cambia.
+- v1, semillas 100–104, 1M pasos, evaluación cada 25k en los mapas 10.000–10.049. Resultados en `runs/v1/ppo_ent/seed_<n>/`, que `.gitignore` ya trata como las demás semillas de reporte.
+- Con un hilo de torch y `--no-subproc`, en dos tandas (tres y dos semillas): alrededor de una hora en total.
+- Después, `make eval` sobre los cinco modelos finales y los 500 mapas (30.000–30.499), que no se han usado para ajustar nada.
+
+**Cambio de código.** El calendario solo se podía dar por línea de comandos, y olvidar las opciones habría entrenado con 0,1 constante sin avisar. Ahora va en el YAML (`ent_schedule`), así que basta `--algo ppo_ent`. En 25k pasos de v1 da los mismos pesos que las opciones usadas en las semillas 0–4, y `ppo` sigue dando los mismos que antes. Pasan los 220 tests, dos de ellos nuevos.
+
+**Hipótesis (escrita antes de lanzar).** Las semillas de ajuste dieron un 50,9 % en `eval.csv` y un 49,9 % en 200 mapas:
+- **Éxito final oficial** (media de las 3 últimas evaluaciones, cinco semillas): en torno al 50 %, entre el 44 y el 56 %. La heurística logra un 40,0 % en esos 50 mapas.
+- **En 500 mapas** (modelos finales): en torno al 51 %, entre el 46 y el 56 %. No espero poder distinguirla de la heurística (53,2 %).
+- **Fiabilidad:** las cinco semillas pasan del 30 % en los 500 mapas, con menos de 10 puntos entre la mejor y la peor.
+- **Frente a `ppo`** en los mismos 500 mapas (8,2 %): al menos 35 puntos más de media.
+- **Timeouts** en los 500 mapas: por debajo del 12 % en cada semilla.
+
+**Cómo se decide** (fijado antes de ver los resultados). La cifra del informe es la oficial. Para decidir se usa, como en v1 con `ppo`, la diferencia de éxito con la heurística en los 500 mapas, con su IC 95 % por bootstrap sobre mapas y semillas:
+- **Intervalo entero por encima de 0:** PPO supera a la heurística. Se pasa a v2 con `ppo_ent`.
+- **Intervalo que incluye el 0:** empate. Se documenta y se pasa a v2 con `ppo_ent`.
+- **Intervalo entero por debajo de 0:** PPO pierde, pero se documenta y se decide con el equipo si se pasa a v2 o se prueban 2M pasos. Con la entrega el 11 de enero, no se abre otra ronda de ajustes sin acordarlo.
+
+En la tabla va lo que salga. No se cambia la configuración después ni se repite ninguna semilla.
+
+**Pendiente.**
+- Lanzar las cinco semillas con el commit de esta hipótesis y escribir el resultado. Usar las 100–104 con `ppo_ent` está decidido (Xabi).
+- **Comparación entre versiones.** Si v0 se queda con `ppo` y v1 usa `ppo_ent`, la tabla mezcla el efecto del nivel con el de la configuración. Propuesta: medir también v0 con `ppo_ent` y las semillas 100–102 (algo más de media hora) y usar `ppo_ent` en v2 y v3.
+- **Ablación (#13).** Si se acuerda usar `ppo_ent` en los dos brazos, estas cinco semillas serían el brazo «progreso» y solo habría que entrenar las cinco de `v1_sparse`.
+- Avisar a Alberto de los cambios en `train.py`: también afectan a Optuna, que busca `ent_coef` constantes de 0,01 como máximo.
