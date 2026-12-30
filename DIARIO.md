@@ -722,7 +722,29 @@ Frente a la hipótesis:
 
 **Decisión** (con la regla fijada antes). Llegan las dos semillas: **toca la fase 2**, con las semillas 2, 3 y 4, el mismo calendario y el mismo listón. Hacen falta al menos 4 de las 5, es decir, que lleguen 2 de las 3 nuevas.
 
-**Pendiente.**
-- Lanzar la fase 2 y escribir su resultado.
+**Qué se hizo (fase 2).** Las semillas 2, 3 y 4, a la vez, con el commit `ab76a9b` y el mismo código, calendario y mapas que en la fase 1. Tardaron entre 28,5 y 29,0 min.
+
+**Resultado (fase 2).** Las tres semillas nuevas pasan del 30 %. En total, **cinco de cinco**, con un 49,9 % de éxito medio en los 200 mapas de ajuste (heurística: 51,5 %).
+
+| Semilla | Éxito (200 mapas) | Fila máxima media | Timeout | Despegue | Primer 30 % de éxito | Éxito en `eval.csv` (3 últimas) |
+|---|---:|---:|---:|---:|---:|---:|
+| 2 | 52,5 % | 36,0 | 8,0 % | 225k | 500k | 52,7 % |
+| 3 | 47,5 % | 36,3 | 9,5 % | 300k | 600k | 58,0 % |
+| 4 | 53,5 % | 37,5 | 6,0 % | 100k | 425k | 47,3 % |
+| **Media de las semillas 2–4** | **51,2 %** | **36,6** | **7,8 %** | – | – | **52,7 %** |
+| **Media de las semillas 0–4** | **49,9 %** | **36,2** | **7,2 %** | – | – | **50,9 %** |
+
+Las predicciones de la fase 1, en las semillas nuevas: sin recaída (el mínimo desde los 500k es 26,2), entropía final entre 0,47 y 0,49 y timeouts por debajo del 15 %, las tres se cumplen. El despegue antes de los 300k falla por poco en la semilla 3, que lo hace a los 300k justos. El éxito vuelve a quedar por encima del 25–42 % previsto.
+
+**Interpretación (fase 2).**
+- **La mejora se confirma con semillas que no se usaron para elegir el calendario.** Con `ent_coef` 0,01 aprendía una de cada cinco; con el calendario, las cinco.
+- **También desaparece la lotería entre semillas:** van del 46,5 al 53,5 %, una diferencia que cabe en el ruido de 200 mapas (unos ±7 puntos por semilla).
+- **PPO queda a la par de la heurística en estos mapas, no por encima.** Para saber si la supera hay que medirlo aparte, con más mapas. En v0 le sacaba 12,3 puntos en 500 mapas.
+- **El listón de la fase 2 se midió en los mismos mapas de ajuste que la fase 1.** No se ha elegido nada mirándolos entre una fase y otra, pero la cifra del informe tiene que salir de otros.
+
+**Decisión** (con la regla fijada antes). Llegan 5 de 5 (hacían falta 4): **el calendario funciona y se propone como configuración de PPO para v1.** `ppo.yaml` no se toca todavía, porque lo usan también v0, #13 y Alberto.
+
+**Pendiente** (son decisiones, no están tomadas).
+- **Cómo se reporta v1.** Propuesta: configuración nueva con su propio nombre y carpeta, semillas 100–104, escribiendo antes la hipótesis. El 8,3 % de `ppo` se mantiene en el informe al lado: no se sustituye. Hay que acordarlo, porque la regla era no relanzar esas semillas, y se fijó para `ppo` por defecto.
+- **La ablación (#13).** Con `ppo.yaml`, su brazo «progreso» está casi en el 0 %. Con el calendario en los dos brazos habría margen para comparar.
 - Avisar a Alberto del cambio en `train.py`.
-- Si se adopta, decidir cómo se reporta v1 y qué pasa con la ablación (#13), que usa `ppo.yaml` en sus dos brazos.
