@@ -319,3 +319,35 @@ Ningún episodio llegó al límite de 300 pasos (timeout: 0,0 % en las 12 celdas
 - **Más del 67 %:** supera claramente al listón. Se lanzan las semillas 101 y 102 y, si lo confirman, se pasa a v1.
 - **Entre el 40 y el 67 %:** con una semilla no se distingue de la heurística. Se lanzan 101 y 102 antes de sacar conclusiones.
 - **Menos del 40 %:** se mira la causa en `eval.csv` (timeouts si se queda quieto, muertes si no cronometra). Los ajustes (`ent_coef`, penalización por paso) se prueban con las semillas 0–1, nunca con la 100.
+
+**Qué se hizo.** `.\make.ps1 train ALGO=ppo LEVEL=v0 SEED=100`, con el commit de la hipótesis (`c42c58f`) y sin cambios locales. Después, `make eval` sobre el modelo final. Resultados en `runs/v0/ppo/seed_100/`.
+
+**Resultado.** **57,3 % de éxito final** (media de las 3 últimas evaluaciones). Los 1.001.472 pasos tardaron 17,7 min (944 pasos/s).
+
+| Política en v0 (50 mapas) | Éxito | Fila máxima media | Muerte por coche | Por camión | Timeout |
+|---|---:|---:|---:|---:|---:|
+| Heurística, `depth=2` (el listón) | 54,0 % | 37,4 | 26,0 % | 20,0 % | 0,0 % |
+| PPO, media de las 3 últimas evaluaciones | 57,3 % | 37,0 | 23,3 % | 14,7 % | 4,7 % |
+| PPO, modelo final (`eval_final.json`) | 60,0 % | 39,7 | 10,0 % | 22,0 % | 8,0 % |
+
+Frente a la hipótesis:
+
+| Predicción | Resultado | ¿Se cumple? |
+|---|---|---|
+| Éxito en torno al 40 %, entre el 20 y el 60 % | 57,3 % | Dentro del rango, pero muy por encima del valor central |
+| No supera claramente a la heurística (67 %) | 57,3 % | Sí |
+| Fila máxima media entre 25 y 40 | 37,0 | Sí |
+| Timeouts por debajo del 50 % antes de 300k | 46 % a los 75k | Sí |
+| Timeouts por debajo del 10 % al final | 4,7 % | Sí |
+| Unos 21 min | 17,7 min | Algo más rápido |
+
+**Curva.** Primer éxito a los 175k pasos y primera evaluación con un 50 % a los 275k. Entre 325k y 600k la media es del 51,0 %, y entre 625k y 1M, del 59,9 %. De una evaluación a la siguiente hay saltos grandes: en las 10 últimas, el éxito va del 52 al 70 %.
+
+**Interpretación.**
+- **PPO aprende a cruzar en v0 con la configuración por defecto.** Quedarse quieto, lo que hacía con 50k pasos en #9, era una fase y no un tope. No hace falta penalización por paso.
+- **Iguala a la heurística, pero no la supera claramente.** Mapa a mapa, el modelo final y la heurística aciertan los dos en 16, solo PPO en 14, solo la heurística en 11 y ninguno en 9. Con esos números, la diferencia es compatible con el azar (McNemar exacto, p = 0,69). Esta comparación se decidió después de ver el resultado.
+- **Se equivocan en mapas distintos:** la mitad de los mapas los resuelve solo uno de los dos.
+- **`max_steps = 300` sigue bastando.** El éxito más lento de PPO tardó 202 pasos (la heurística, 140). De los 4 timeouts del modelo final, dos dejaron de avanzar en los pasos 48 y 81, y los otros dos seguían avanzando, pero lejos de la meta (filas 17 y 32).
+- **Es una sola semilla.** No dice nada de la variación entre semillas.
+
+**Pendiente.** Según la regla de arriba (entre el 40 y el 67 %), lanzar las semillas 101 y 102 en v0 con la misma configuración antes de sacar conclusiones o pasar a v1.
