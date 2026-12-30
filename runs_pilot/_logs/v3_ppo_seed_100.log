@@ -1,6 +1,0 @@
-Entrenando ppo (ppo) en v3, semilla 100, 100.000 pasos con 1 entornos → runs_pilot/v3/ppo/seed_100
-[eval] paso 25.000: Tasa de éxito: 0,0 % en 10 mapas · fila máxima media: 2,1 · retorno medio: -0,79 · duración media: 27 pasos (0,3 s)
-[eval] paso 50.000: Tasa de éxito: 0,0 % en 10 mapas · fila máxima media: 7,5 · retorno medio: -0,25 · duración media: 33 pasos (0,5 s)
-[eval] paso 75.000: Tasa de éxito: 0,0 % en 10 mapas · fila máxima media: 7,7 · retorno medio: -0,23 · duración media: 33 pasos (0,4 s)
-[eval] paso 100.000: Tasa de éxito: 0,0 % en 10 mapas · fila máxima media: 9,0 · retorno medio: -0,10 · duración media: 40 pasos (0,5 s)
-Hecho en 4,1 min (411 pasos/s). Tasa de éxito final (media de las 3 últimas evaluaciones): 0,0 %

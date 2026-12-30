@@ -1,5 +1,0 @@
-step,success_rate,mean_max_row,mean_return,mean_len,death_car,death_truck,death_camera,timeout
-25000,0,4.9,-0.51,45.1,0.2,0.3,0.5,0
-50000,0,13.1,0.31,56,0.4,0.4,0.2,0
-75000,0,8.6,-0.14,34.3,0.5,0.4,0.1,0
-100000,0,8.4,-0.16,34.3,0.5,0.4,0.1,0
