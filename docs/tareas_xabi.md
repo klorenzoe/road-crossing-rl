@@ -3,7 +3,7 @@
 Hoja de trabajo personal. Fuente: [`docs/diseno_proyecto.html`](diseno_proyecto.html) (versión del 2 dic 2026), secciones 4, 5, 9 y 10.
 **Rol:** entorno + diseño del MDP. **Línea de RL:** PPO por versión (v0–v3) y ablación de la recompensa.
 
-Estado a 28 dic 2026:
+Estado a 30 dic 2026:
 
 - ✅ **Fase 0 terminada** (port a Python + paridad bit a bit; ver DIARIO.md 2026-12-02). Ya no hace falta el `MockSim`: `sim/` existe.
 - ✅ `configs/levels/v0–v3.yaml` ya existen (con `episode` y `reward`).
@@ -14,8 +14,9 @@ Estado a 28 dic 2026:
 - ✅ **#19 hecho**: `.\make.ps1 check-env` (`tools/check_envs.py`) pasa `check_env` de SB3 y Gymnasium en todos los YAML de `configs/levels/` (5 niveles, ~3 s) fusionado en `main` (PR [#20](https://github.com/klorenzoe/road-crossing-rl/pull/20)).
 - ✅ **#8 hecho**: fusionado en `main` (PR [#22](https://github.com/klorenzoe/road-crossing-rl/pull/22)). `tests/env/test_road_crossing.py`, 52 tests del entorno completo (check_env, C1, semillas, recompensa vía `step`, fin de episodio, máscara). `make test`: 155 en verde (19 s). Obs y recompensa a nivel de función ya estaban en `test_obs.py`/`test_rewards.py`. Entrada en `DIARIO.md` (21 dic).
 - ✅ **#9 hecho**: fusionado en `main` (PR [#23](https://github.com/klorenzoe/road-crossing-rl/pull/23)). PPO 50k en v0 con 8 Subproc: termina y la carpeta C4 está completa (`obs_version` correcto, `eval.csv` C5). **795 pasos/s** de punta a punta; el desglose con `tools/bench_train.py` está en `DIARIO.md` (21 dic): entorno ~4.200 pasos/s por proceso (`build_obs` 140 µs por paso), Subproc ×1,25, PPO update ~50 % y evaluación 42 % del tiempo, y 1 hilo de torch da +24 %. Con 50k pasos, 0 % de éxito y fila máxima 1,7–2,1: aprende a quedarse quieto. MaskablePPO (máscara OK) y DQN arrancan. Aviso de I2 al equipo publicado en [#9](https://github.com/klorenzoe/road-crossing-rl/issues/9#issuecomment-7913664694): las líneas de Alberto, Mauro y Katherine ya pueden arrancar.
-- 🔄 **#10 en revisión** (PR [#26](https://github.com/klorenzoe/road-crossing-rl/pull/26)): `RandomPolicy` y `HeuristicPolicy` con la interfaz `predict` de SB3, evaluables con `evaluate_model`. `HeuristicPolicy(depth=2)` es el listón oficial y `depth=4` una referencia extra. En los mapas de ajuste (20.000–20.049), éxito en v0/v1/v2/v3: 66/48/4/4 % con `depth=2` y 68/50/14/14 % con `depth=4`. Entrada en `DIARIO.md` (28 dic).
-- ⏭️ **Siguiente: #11** (cifras oficiales en los mapas 10.000–10.049 y `max_steps`). `evaluate.py` de Mauro ya está en `main`.
+- ✅ **#10 hecho**: fusionado en `main` (PR [#26](https://github.com/klorenzoe/road-crossing-rl/pull/26)): `RandomPolicy` y `HeuristicPolicy` con la interfaz `predict` de SB3, evaluables con `evaluate_model`. `HeuristicPolicy(depth=2)` es el listón oficial y `depth=4` una referencia extra. En los mapas de ajuste (20.000–20.049), éxito en v0/v1/v2/v3: 66/48/4/4 % con `depth=2` y 68/50/14/14 % con `depth=4`. Entrada en `DIARIO.md` (28 dic).
+- 🔄 **#11 en revisión** (PR [#28](https://github.com/klorenzoe/road-crossing-rl/pull/28)): `tools/eval_baselines.py` mide las baselines en los mapas 10.000–10.049. Éxito en v0/v1/v2/v3: 54/40/4/4 % con `depth=2` (el listón) y 54/42/26/26 % con `depth=4`; la aleatoria, 0 %. `max_steps` se queda en 300 (éxito más lento: 140 pasos, sin timeouts). Resultados en `runs/<nivel>/<política>/seed_0/eval_final.json` (ruta acordada con Mauro; `runs/` no va a git). Entrada en `DIARIO.md` (30 dic).
+- ⏭️ **Siguiente: #12**, empezando por una sola semilla de 1M pasos en v0, con la hipótesis en `DIARIO.md` antes de lanzar.
 
 ---
 
@@ -53,7 +54,7 @@ Todos asignados a `xabierabadperez` en [klorenzoe/road-crossing-rl](https://gith
 
 1. ~~**#5 y #6 en paralelo**~~ ✅ hechos.
 2. ~~**#7**~~ ✅ → ~~**#19**~~ ✅ → ~~**#8**~~ ✅ → ~~**#9**~~ ✅. En #8, el test `check_env` es `assert check_level(nivel) == {"SB3": None, "Gymnasium": None}` (de `tools.check_envs`) parametrizado sobre `all_levels()`. Además, convertir en tests la verificación manual de #7: semilla directa, `RuntimeError`, truncado a 300 y máscara. En cuanto #9 esté hecho, avisar a Alberto, Mauro y Katherine: sus líneas arrancan ahí.
-3. **#10** (la heurística también te sirve para comprobar que la observación tiene información suficiente).
+3. ~~**#10**~~ ✅ (la heurística también te sirve para comprobar que la observación tiene información suficiente).
 4. **#11** — ajustar `max_steps` *antes* de que nadie lance ejecuciones de reporte.
 5. **#12** empezando por v0; no pasar a la versión siguiente sin superar a la heurística (o documentar por qué).
 6. **#13** en cuanto estén las ejecuciones de v1 con semillas 100–104.
