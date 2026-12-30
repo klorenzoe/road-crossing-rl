@@ -316,3 +316,19 @@ Ningún episodio llegó al límite de 300 pasos (timeout: 0,0 % en las 12 celdas
 
 **Pendiente.** Que las gráficas pinten estas líneas (Mauro). Después, #12, empezando por v0.
 
+---
+
+## 2026-12-30 · Correcciones del análisis tras revisión (Mauro)
+
+**Objetivo.** Corregir los problemas visuales y estadísticos detectados al generar las gráficas con las baselines.
+
+**Qué se hizo.**
+- `analysis/summary.json` se regeneró como `{}`: en este checkout no hay `eval_final.json` bajo `runs/` para justificar el resumen antiguo de DQN.
+- Gráfica 01 en paneles por nivel, con color fijo por política y baselines solo en niveles con curvas.
+- Eje X rotado en la gráfica 03; IQM recortado por posición para manejar repeticiones; los resultados cuyo `level` no coincide con su carpeta se descartan.
+- Tests de regresión en `tests/train/test_mauro.py`.
+
+**Resultado.** 12 tests de Mauro pasan en 3,4 s; `make test` pasa con 215 tests en 78,1 s.
+
+**Pendiente.** Regenerar `analysis/summary.json` y las gráficas cuando estén disponibles en `runs/` los `eval_final.json` oficiales.
+

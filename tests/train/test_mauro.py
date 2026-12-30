@@ -88,10 +88,13 @@ def test_bootstrap_ci_and_iqm_are_reproducible():
     assert first == second
     assert 0 <= first[1] <= first[0] <= first[2] <= 1
     assert stats.iqm(values) == pytest.approx(0.5)
+    repeated = [0, 0, 0, 1, 1]
+    assert stats.iqm(repeated) == pytest.approx(1 / 3)
     iqm_first = stats.bootstrap_iqm_ci(values, seed=7)
     iqm_second = stats.bootstrap_iqm_ci(values, seed=7)
     assert iqm_first == iqm_second
     assert iqm_first[0] == pytest.approx(0.5)
+    assert stats.bootstrap_iqm_ci(repeated, seed=7)[0] == pytest.approx(1 / 3)
 
 
 def test_read_eval_csv_and_summarize(tmp_path):
@@ -129,6 +132,18 @@ def test_summarize_success_does_not_pool_levels(tmp_path):
     summary = stats.summarize_success(tmp_path)
     assert summary["v0"]["dqn"]["mean"] == pytest.approx(0.2)
     assert summary["v3"]["dqn"]["mean"] == pytest.approx(0.8)
+
+
+def test_final_metrics_with_level_mismatch_are_ignored(tmp_path):
+    run = tmp_path / "v3" / "ppo" / "seed_100"
+    run.mkdir(parents=True)
+    (run / "eval_final.json").write_text(
+        json.dumps({"level": "v0", "success_rate": 1.0}),
+        encoding="utf-8",
+    )
+
+    assert stats.discover_final_metrics(tmp_path) == []
+    assert stats.summarize_success(tmp_path) == {}
 
 
 def _write_final(run_root, level, algo, seed, metrics):
@@ -180,16 +195,23 @@ def test_iqm_plot_uses_iqm_and_keeps_levels_separate(tmp_path, monkeypatch):
 
 def test_learning_curves_include_per_level_baseline_lines(tmp_path, monkeypatch):
     _write_eval_csv(tmp_path, "v0", "ppo", 0, 0.4)
+    _write_eval_csv(tmp_path, "v3", "ppo", 0, 0.5)
     _write_final(tmp_path, "v0", "random", 0, {"success_rate": 0.1})
     _write_final(tmp_path, "v3", "heuristic", 0, {"success_rate": 0.6})
+    _write_final(tmp_path, "v1", "heuristic_d4", 0, {"success_rate": 0.8})
     plt, figures, original_close = _capture_plot_close(monkeypatch)
 
     plots.plot_learning_curves(tmp_path, tmp_path / "curves.png")
 
     try:
-        labels = figures[0].axes[0].get_legend_handles_labels()[1]
-        assert "random (v0) baseline" in labels
-        assert "heuristic (v3) baseline" in labels
+        axes = {axis.get_title(): axis for axis in figures[0].axes}
+        assert set(axes) == {"v0", "v3"}
+        v0_labels = axes["v0"].get_legend_handles_labels()[1]
+        v3_labels = axes["v3"].get_legend_handles_labels()[1]
+        assert "random baseline" in v0_labels
+        assert "heuristic baseline" in v3_labels
+        assert axes["v0"].lines[-1].get_color() == plots.BASELINE_COLORS["random"]
+        assert axes["v3"].lines[-1].get_color() == plots.BASELINE_COLORS["heuristic"]
     finally:
         plt.close = original_close
         original_close(figures[0])
@@ -217,6 +239,7 @@ def test_death_causes_plot_keeps_levels_separate(tmp_path, monkeypatch):
     try:
         labels = [tick.get_text() for tick in figures[0].axes[0].get_xticklabels()]
         assert labels == ["v0\ndqn", "v3\ndqn"]
+        assert all(tick.get_rotation() == 35 for tick in figures[0].axes[0].get_xticklabels())
     finally:
         plt.close = original_close
         original_close(figures[0])

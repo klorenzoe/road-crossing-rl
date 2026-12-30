@@ -59,15 +59,12 @@ def bootstrap_iqm_ci(
 
 
 def iqm(values: Sequence[float]) -> float:
-    """Media intercuartílica: descarta valores fuera de los cuartiles 25/75."""
-    data = np.asarray(values, dtype=float)
+    """Media intercuartílica: ordena y recorta el 25 % de cada extremo."""
+    data = np.sort(np.asarray(values, dtype=float))
     if data.size == 0:
         raise ValueError("No hay valores para calcular el IQM")
-    if data.size <= 2:
-        return float(data.mean())
-    lo, hi = np.quantile(data, [0.25, 0.75])
-    middle = data[(data >= lo) & (data <= hi)]
-    return float(middle.mean()) if middle.size else float(data.mean())
+    trimmed = int(0.25 * data.size)
+    return float(data[trimmed:data.size - trimmed].mean())
 
 
 def read_eval_csv(path: Path) -> list[dict]:
@@ -81,15 +78,27 @@ def read_eval_csv(path: Path) -> list[dict]:
 
 
 def discover_final_metrics(runs_root: Path) -> list[dict]:
-    """Descubre ``eval_final.json`` bajo una raíz de ejecuciones."""
+    """Descubre ``eval_final.json`` y omite los niveles que no concuerdan con la carpeta."""
     results = []
     for path in sorted(Path(runs_root).glob("*/*/seed_*/*_final.json")):
-        results.append({**json.loads(path.read_text(encoding="utf-8")), "run": str(path.parent)})
+        row = _read_final_metrics(path)
+        if row is not None:
+            results.append(row)
     # También permite una búsqueda directa para pruebas o ejecutores personalizados.
     for path in sorted(Path(runs_root).glob("*/*/seed_*/eval_final.json")):
         if not any(row["run"] == str(path.parent) for row in results):
-            results.append({**json.loads(path.read_text(encoding="utf-8")), "run": str(path.parent)})
+            row = _read_final_metrics(path)
+            if row is not None:
+                results.append(row)
     return results
+
+
+def _read_final_metrics(path: Path) -> dict | None:
+    row = json.loads(path.read_text(encoding="utf-8"))
+    level = path.parent.parent.parent.name
+    if row.get("level", level) != level:
+        return None
+    return {**row, "level": level, "run": str(path.parent)}
 
 
 def summarize_success(runs_root: Path) -> dict:
@@ -97,7 +106,7 @@ def summarize_success(runs_root: Path) -> dict:
     by_level_algo: dict[tuple[str, str], list[float]] = {}
     for row in discover_final_metrics(runs_root):
         parts = Path(row["run"]).parts
-        level = str(row.get("level", parts[-3] if len(parts) >= 3 else "desconocido"))
+        level = parts[-3] if len(parts) >= 3 else "desconocido"
         algo = parts[-2] if len(parts) >= 2 else "desconocido"
         by_level_algo.setdefault((level, algo), []).append(float(row["success_rate"]))
 

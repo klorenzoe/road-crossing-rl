@@ -15,11 +15,16 @@ import numpy as np
 from analysis.stats import bootstrap_iqm_ci, bootstrap_mean_ci, discover_final_metrics, read_eval_csv
 
 BASELINE_ALGOS = {"random", "heuristic", "heuristic_d4"}
+BASELINE_COLORS = {
+    "random": "#2ca02c",
+    "heuristic": "#d62728",
+    "heuristic_d4": "#9467bd",
+}
 
 
 def _level_algo(row: dict) -> tuple[str, str]:
     parts = Path(row["run"]).parts
-    level = str(row.get("level", parts[-3] if len(parts) >= 3 else "desconocido"))
+    level = parts[-3] if len(parts) >= 3 else "desconocido"
     algo = parts[-2] if len(parts) >= 2 else "desconocido"
     return level, algo
 
@@ -47,49 +52,76 @@ def _runs(runs_root: Path) -> list[tuple[str, str, list[dict]]]:
 
 
 def plot_learning_curves(runs_root: Path, output: Path) -> Path:
-    """Curvas de éxito por pasos, agrupadas por nivel y algoritmo."""
+    """Curvas por nivel, con las baselines del mismo nivel como líneas horizontales."""
     plt = _matplotlib()
-    fig, ax = plt.subplots(figsize=(9, 5))
     groups: dict[tuple[str, str], list[list[dict]]] = {}
     for level, algo, rows in _runs(runs_root):
         groups.setdefault((level, algo), []).append(rows)
-    for (level, algo), runs in sorted(groups.items()):
-        steps = sorted({int(row["step"]) for rows in runs for row in rows})
-        means = []
-        lows = []
-        highs = []
-        for step in steps:
-            values = [
-                float(row["success_rate"])
-                for rows in runs
-                for row in rows
-                if int(row["step"]) == step
-            ]
-            if values:
-                mean, lo, hi = bootstrap_mean_ci(values, seed=step)
-                means.append(mean)
-                lows.append(lo)
-                highs.append(hi)
-        if means:
-            ax.plot(steps[:len(means)], means, marker="o", markersize=2, label=f"{algo} ({level})")
-            ax.fill_between(steps[:len(means)], lows, highs, alpha=0.15)
+    levels = sorted({level for level, _ in groups}) or ["sin curvas"]
+
     baselines: dict[tuple[str, str], list[float]] = {}
     for row in discover_final_metrics(runs_root):
         level, algo = _level_algo(row)
-        if algo in BASELINE_ALGOS:
+        if algo in BASELINE_ALGOS and level in levels:
             baselines.setdefault((level, algo), []).append(float(row["success_rate"]))
-    for (level, algo), values in sorted(baselines.items()):
-        ax.axhline(
-            float(np.mean(values)),
-            linestyle="--",
-            alpha=0.7,
-            label=f"{algo} ({level}) baseline",
-        )
-    ax.set_xlabel("Pasos totales")
-    ax.set_ylabel("Tasa de éxito")
-    ax.set_ylim(-0.02, 1.02)
-    ax.grid(alpha=0.25)
-    ax.legend()
+
+    ncols = min(2, len(levels))
+    nrows = (len(levels) + ncols - 1) // ncols
+    fig, axes = plt.subplots(
+        nrows,
+        ncols,
+        figsize=(8 * ncols, 4.5 * nrows),
+        sharey=True,
+        squeeze=False,
+    )
+    for index, level in enumerate(levels):
+        ax = axes.flat[index]
+        if level == "sin curvas":
+            ax.set_title(level)
+            ax.axis("off")
+            continue
+        for (group_level, algo), runs in sorted(groups.items()):
+            if group_level != level:
+                continue
+            steps = sorted({int(row["step"]) for rows in runs for row in rows})
+            means = []
+            lows = []
+            highs = []
+            for step in steps:
+                values = [
+                    float(row["success_rate"])
+                    for rows in runs
+                    for row in rows
+                    if int(row["step"]) == step
+                ]
+                if values:
+                    mean, lo, hi = bootstrap_mean_ci(values, seed=step)
+                    means.append(mean)
+                    lows.append(lo)
+                    highs.append(hi)
+            if means:
+                ax.plot(steps[:len(means)], means, marker="o", markersize=2, label=algo)
+                ax.fill_between(steps[:len(means)], lows, highs, alpha=0.15)
+        for (baseline_level, algo), values in sorted(baselines.items()):
+            if baseline_level == level:
+                ax.axhline(
+                    float(np.mean(values)),
+                    color=BASELINE_COLORS[algo],
+                    linestyle="--",
+                    alpha=0.8,
+                    label=f"{algo} baseline",
+                )
+        ax.set_title(level)
+        ax.set_xlabel("Pasos totales")
+        ax.set_ylim(-0.02, 1.02)
+        ax.grid(alpha=0.25)
+        if index % ncols == 0:
+            ax.set_ylabel("Tasa de éxito")
+        if ax.lines:
+            ax.legend()
+    for ax in axes.flat[len(levels):]:
+        ax.set_visible(False)
+
     fig.tight_layout()
     output.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(output, dpi=160)
@@ -156,6 +188,7 @@ def plot_death_causes(runs_root: Path, output: Path) -> Path:
         bottom += np.asarray(values)
     ax.set_ylabel("Fracción de episodios")
     ax.set_ylim(0, 1)
+    ax.tick_params(axis="x", labelrotation=35)
     ax.legend()
     fig.tight_layout()
     output.parent.mkdir(parents=True, exist_ok=True)
