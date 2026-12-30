@@ -301,3 +301,21 @@ Ningún episodio llegó al límite de 300 pasos (timeout: 0,0 % en las 12 celdas
 - **`max_steps` se queda en 300.** El éxito más lento tardó 140 pasos, menos de la mitad del límite, y no hay timeouts. No cambian los YAML ni la observación (que incluye los pasos restantes, divididos entre `max_steps`).
 
 **Pendiente.** Que las gráficas pinten estas líneas (Mauro). Después, #12, empezando por v0.
+
+---
+
+## 2026-12-30 · PPO en v0, primera semilla de 1M pasos (#12, Xabi)
+
+**Objetivo.** Ver si PPO, con la configuración por defecto, aprende a cruzar en v0 y cómo queda frente a la heurística. Es la primera de las tres semillas de v0 (100–102) y cuenta para el informe salga como salga.
+
+**Hipótesis (escrita antes de lanzar).** `ppo.yaml` sin cambios, semilla 100, 1M pasos, evaluación cada 25k en los mapas 10.000–10.049:
+- **Éxito final** (media de las 3 últimas evaluaciones): en torno al 40 %, entre el 20 y el 60 %. No superará claramente a la heurística, que logra un 54,0 % (IC 95 %: 40,4–67,0 %).
+- **Fila máxima media:** entre 25 y 40 (la heurística llega a 37,4).
+- **Quedarse quieto:** con 50k pasos, los timeouts eran del 82–86 % (#9). Bajarán del 50 % antes de los 300k pasos y del 10 % al final, porque cada fila nueva paga +0,1 y quedarse quieto no paga nada.
+- **Por qué no espero más:** el único PPO largo que tenemos (v3, 2M pasos, 1 entorno, 10 mapas) acabó con un 13 % de éxito y fila máxima de 24. v0 es más fácil (coches al 60 %, sin speedup ni cámara), pero aquí hay la mitad de pasos.
+- **Tiempo:** unos 21 min, a ~800 pasos/s.
+
+**Qué haremos según el resultado** (decidido antes de verlo):
+- **Más del 67 %:** supera claramente al listón. Se lanzan las semillas 101 y 102 y, si lo confirman, se pasa a v1.
+- **Entre el 40 y el 67 %:** con una semilla no se distingue de la heurística. Se lanzan 101 y 102 antes de sacar conclusiones.
+- **Menos del 40 %:** se mira la causa en `eval.csv` (timeouts si se queda quieto, muertes si no cronometra). Los ajustes (`ent_coef`, penalización por paso) se prueban con las semillas 0–1, nunca con la 100.
