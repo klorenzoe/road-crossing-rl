@@ -90,6 +90,8 @@ make tb                                      # TensorBoard
 - Sin `--steps`, cada nivel usa el presupuesto del diseño: 1M en v0–v2 y 2M en v3.
 - Cualquier hiperparámetro se cambia sin tocar el YAML: `--hp learning_rate=1e-4 --hp n_epochs=5`.
 - Cada ejecución se guarda en `runs/<versión>/<algo>/seed_<n>/` (contrato C4): `model.zip`, `config.json` (incluye `pip freeze`), `eval.csv` (C5, una evaluación cada 25k pasos en los mapas 10.000–10.049), `tb/` y `meta.json`.
+- De `runs/` solo van a git los resultados ligeros: `config.json`, `eval.csv` y `meta.json` de las semillas 100–104, y todos los `eval_final.json`. `model.zip` y `tb/` se quedan en local, así que ejecuta `make eval` antes de subir una ejecución y guarda una copia del modelo.
+- Con resultados ya subidos, no lances `run_matrix.py` desde una rama anterior a ellos: git quita su `meta.json` al cambiar de rama y la ejecución se repetiría desde cero.
 - Las baselines se evalúan igual que un modelo: `evaluate_model(HeuristicPolicy(), "v0", map_seeds)`, con `from baselines import HeuristicPolicy, RandomPolicy`. `python tools/eval_baselines.py` saca sus cifras oficiales en v0–v3 (unos 20 s) y las guarda en `runs/<versión>/<política>/seed_0/eval_final.json`.
 - `run_matrix.py` salta las ejecuciones terminadas: si se corta, el mismo comando continúa.
 - `tune_optuna.py` guarda el estudio en `runs/optuna/` (se puede cortar y continuar) y escribe los mejores hiperparámetros en `configs/algos/ppo_tuned.yaml`.
