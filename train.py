@@ -73,9 +73,14 @@ def check_hyperparams(cfg: AlgoConfig) -> None:
 
 
 def ent_schedule_config(cfg: AlgoConfig, final: float | None, decay_steps: float | None) -> dict | None:
-    """Calendario de ent_coef para config.json, o None si es constante."""
+    """Calendario de ent_coef para config.json, o None si es constante.
+
+    Las opciones de la línea de comandos mandan sobre el `ent_schedule` del YAML.
+    """
     if final is None and decay_steps is None:
-        return None
+        if cfg.ent_schedule is None:
+            return None
+        final, decay_steps = cfg.ent_schedule["final"], cfg.ent_schedule["decay_steps"]
     if final is None or decay_steps is None:
         raise ValueError("--ent-final y --ent-decay-steps van juntos")
     if cfg.algo not in ("ppo", "maskable_ppo") or "ent_coef" not in cfg.hyperparams:

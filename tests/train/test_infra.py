@@ -100,7 +100,7 @@ def test_seed_ranges_do_not_overlap():
     assert len(EVAL_MAP_SEEDS) == 50 and EVAL_MAP_SEEDS[0] == 10_000
 
 
-@pytest.mark.parametrize("name", ["ppo", "maskable_ppo", "dqn"])
+@pytest.mark.parametrize("name", ["ppo", "ppo_ent", "maskable_ppo", "dqn"])
 def test_algo_configs_load_and_are_consistent(name):
     cfg = AlgoConfig.load(name)
     assert cfg.name == name
@@ -243,6 +243,16 @@ def test_train_applies_ent_schedule_on_every_update(tmp_path, monkeypatch):
     assert [ent for _, ent in used] == pytest.approx([0.055, 0.01, 0.01, 0.01])
     config = json.loads((out / "config.json").read_text())
     assert config["ent_schedule"] == {"start": 0.1, "final": 0.01, "decay_steps": 1024}
+
+
+def test_ppo_ent_is_ppo_with_ent_schedule():
+    ppo, ent = AlgoConfig.load("ppo"), AlgoConfig.load("ppo_ent")
+    assert ent.hyperparams == {**ppo.hyperparams, "ent_coef": 0.1}
+    assert (ent.algo, ent.n_envs, ent.policy) == (ppo.algo, ppo.n_envs, ppo.policy)
+    expected = {"start": 0.1, "final": 0.01, "decay_steps": 500_000}
+    assert train_mod.ent_schedule_config(ent, None, None) == expected
+    assert train_mod.ent_schedule_config(ent.with_overrides({"n_epochs": 5}), None, None) == expected
+    assert train_mod.ent_schedule_config(ent, 0.02, 1000) == {"start": 0.1, "final": 0.02, "decay_steps": 1000}
 
 
 def test_ent_schedule_rejects_bad_options():
