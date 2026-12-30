@@ -18,7 +18,15 @@ venv/
 .env
 
 # RL artifacts
-runs/
+# De runs/ solo se suben los resultados ligeros (#27): los de las semillas de
+# reporte y todos los eval_final.json. Modelos, tb/ y pruebas se quedan en local.
+runs/**
+!runs/**/
+!runs/v*/*/seed_10[0-4]/config.json
+!runs/v*/*/seed_10[0-4]/eval.csv
+!runs/v*/*/seed_10[0-4]/meta.json
+!runs/v*/*/seed_*/eval_final.json
+runs_*/
 logs/
 tensorboard/
 wandb/
