@@ -3,6 +3,7 @@
     python train.py --algo ppo --level v3 --seed 100            # 2M pasos (presupuesto de v3)
     python train.py --algo ppo --level cartpole --seed 0 --steps 50000   # mock
     python train.py --algo ppo --level v1 --seed 0 --hp learning_rate=1e-4 --hp n_epochs=5
+    python train.py --algo ppo --level v1 --seed 0 --hp ent_coef=0.1 --ent-final 0.01 --ent-decay-steps 5e5
 
 Salida en runs/<version>/<algo>/seed_<n>/:
     config.json   todo lo necesario para repetir la ejecución (+ pip freeze)
@@ -71,6 +72,19 @@ def check_hyperparams(cfg: AlgoConfig) -> None:
             )
 
 
+def ent_schedule_config(cfg: AlgoConfig, final: float | None, decay_steps: float | None) -> dict | None:
+    """Calendario de ent_coef para config.json, o None si es constante."""
+    if final is None and decay_steps is None:
+        return None
+    if final is None or decay_steps is None:
+        raise ValueError("--ent-final y --ent-decay-steps van juntos")
+    if cfg.algo not in ("ppo", "maskable_ppo") or "ent_coef" not in cfg.hyperparams:
+        raise ValueError(f"El calendario de ent_coef necesita PPO con ent_coef inicial, no '{cfg.name}'")
+    if decay_steps <= 0 or final < 0:
+        raise ValueError("--ent-decay-steps tiene que ser positivo y --ent-final no puede ser negativo")
+    return {"start": float(cfg.hyperparams["ent_coef"]), "final": float(final), "decay_steps": int(decay_steps)}
+
+
 def train(
     algo: str,
     level: str,
@@ -85,11 +99,14 @@ def train(
     overwrite: bool = False,
     device: str = "cpu",
     verbose: int = 1,
+    ent_final: float | None = None,
+    ent_decay_steps: float | None = None,
 ) -> Path:
     cfg = AlgoConfig.load(algo).with_overrides(overrides or {})
     if n_envs is not None:
         cfg.n_envs = n_envs
     check_hyperparams(cfg)
+    ent_schedule = ent_schedule_config(cfg, ent_final, ent_decay_steps)
     steps = int(steps or default_steps(level_name(level)))
     out = run_dir(level, cfg.name, seed, runs_root)
 
@@ -101,7 +118,7 @@ def train(
     out.mkdir(parents=True, exist_ok=True)
 
     map_seeds = list(EVAL_MAP_SEEDS[:eval_maps])
-    from training.evaluation import EvalCSVCallback, final_success, get_evaluator
+    from training.evaluation import EntCoefSchedule, EvalCSVCallback, final_success, get_evaluator
 
     evaluator, evaluator_name = get_evaluator()
     started = now_iso()
@@ -118,6 +135,7 @@ def train(
             "policy": cfg.policy,
             "hyperparams": cfg.hyperparams,
             "overrides": overrides or {},
+            "ent_schedule": ent_schedule,  # None = ent_coef constante
             "eval": {
                 "every_steps": eval_every,
                 "map_seeds": [map_seeds[0], map_seeds[-1]] if map_seeds else [],
@@ -148,7 +166,8 @@ def train(
         )
     t0 = time.perf_counter()
     try:
-        model.learn(total_timesteps=steps, callback=callback, tb_log_name="run", progress_bar=False)
+        callbacks = [callback, EntCoefSchedule(**ent_schedule)] if ent_schedule else callback
+        model.learn(total_timesteps=steps, callback=callbacks, tb_log_name="run", progress_bar=False)
     finally:
         env.close()
     elapsed = time.perf_counter() - t0
@@ -190,6 +209,8 @@ def parse_args(argv=None):
     p.add_argument("--seed", type=int, required=True, help="semilla del algoritmo (ajuste: 0-1; reporte: 100-104)")
     p.add_argument("--steps", type=float, default=None, help="pasos totales (por defecto: 1M en v0-v2, 2M en v3)")
     p.add_argument("--hp", action="append", metavar="CLAVE=VALOR", help="cambia un hiperparámetro (repetible)")
+    p.add_argument("--ent-final", type=float, default=None, help="baja ent_coef hasta este valor (con --ent-decay-steps)")
+    p.add_argument("--ent-decay-steps", type=float, default=None, help="pasos totales en los que baja ent_coef")
     p.add_argument("--n-envs", type=int, default=None, help="número de entornos en paralelo (por defecto, el del YAML)")
     p.add_argument("--eval-every", type=int, default=EVAL_EVERY_STEPS, help="pasos totales entre evaluaciones")
     p.add_argument("--eval-maps", type=int, default=len(EVAL_MAP_SEEDS), help="mapas por evaluación (máx. 50)")
@@ -215,6 +236,8 @@ def main(argv=None) -> None:
         subproc=not args.no_subproc,
         overwrite=args.overwrite,
         device=args.device,
+        ent_final=args.ent_final,
+        ent_decay_steps=args.ent_decay_steps,
     )
 
 

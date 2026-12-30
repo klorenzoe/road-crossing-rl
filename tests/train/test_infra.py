@@ -216,6 +216,46 @@ def test_train_maskable_ppo_and_eval_run(tmp_path, fake_level):
     assert (out / "eval_final.json").exists()
 
 
+def test_ent_schedule_is_linear_then_constant():
+    sched = evaluation.EntCoefSchedule(start=0.1, final=0.01, decay_steps=500_000)
+    assert sched.value(0) == pytest.approx(0.1)
+    assert sched.value(250_000) == pytest.approx(0.055)
+    assert sched.value(500_000) == sched.value(1_000_000) == 0.01
+
+
+def test_train_applies_ent_schedule_on_every_update(tmp_path, monkeypatch):
+    from stable_baselines3 import PPO
+
+    used = []
+    original = PPO.train
+
+    def spy(self):
+        used.append((self.num_timesteps, self.ent_coef))
+        original(self)
+
+    monkeypatch.setattr(PPO, "train", spy)
+    out = train_mod.train(
+        "ppo", "cartpole", seed=0, steps=2048, n_envs=2, eval_every=2048, eval_maps=1,
+        overrides={"ent_coef": 0.1}, ent_final=0.01, ent_decay_steps=1024,
+        runs_root=tmp_path, subproc=False, verbose=0,
+    )
+    assert [step for step, _ in used] == [512, 1024, 1536, 2048]
+    assert [ent for _, ent in used] == pytest.approx([0.055, 0.01, 0.01, 0.01])
+    config = json.loads((out / "config.json").read_text())
+    assert config["ent_schedule"] == {"start": 0.1, "final": 0.01, "decay_steps": 1024}
+
+
+def test_ent_schedule_rejects_bad_options():
+    ppo = AlgoConfig.load("ppo")
+    assert train_mod.ent_schedule_config(ppo, None, None) is None
+    with pytest.raises(ValueError, match="juntos"):
+        train_mod.ent_schedule_config(ppo, 0.01, None)
+    with pytest.raises(ValueError, match="PPO"):
+        train_mod.ent_schedule_config(AlgoConfig.load("dqn"), 0.01, 1000)
+    with pytest.raises(ValueError, match="positivo"):
+        train_mod.ent_schedule_config(ppo, 0.01, 0)
+
+
 def test_train_subproc_vec_env(tmp_path):
     """Con SubprocVecEnv (spawn), como en un entrenamiento real."""
     out = train_mod.train(

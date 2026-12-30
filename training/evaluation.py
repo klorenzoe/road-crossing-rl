@@ -179,6 +179,31 @@ class EvalCSVCallback(BaseCallback):
             )
 
 
+class EntCoefSchedule(BaseCallback):
+    """Baja ent_coef en línea recta de `start` a `final` durante `decay_steps`
+    pasos TOTALES y después lo deja en `final`.
+
+    PPO de SB3 solo admite un ent_coef constante, pero lee self.ent_coef en cada
+    actualización: basta con cambiarlo al acabar cada rollout, justo antes.
+    """
+
+    def __init__(self, start: float, final: float, decay_steps: int, verbose: int = 0):
+        super().__init__(verbose)
+        self.start, self.final, self.decay_steps = float(start), float(final), int(decay_steps)
+
+    def value(self, step: int) -> float:
+        if step >= self.decay_steps:
+            return self.final
+        return self.start + (self.final - self.start) * step / self.decay_steps
+
+    def _on_step(self) -> bool:
+        return True
+
+    def _on_rollout_end(self) -> None:
+        self.model.ent_coef = self.value(self.num_timesteps)
+        self.logger.record("train/ent_coef", self.model.ent_coef)
+
+
 def _fmt(value) -> str:
     if isinstance(value, float):
         return f"{value:.6g}"
