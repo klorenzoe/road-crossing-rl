@@ -483,3 +483,121 @@ PPO acierta **12,3 puntos más** que la heurística (IC 95 % por bootstrap sobre
 - **Intervalo entero por debajo de 0:** no se pasa a v2 todavía. Primero se prueba `ent_coef` y, si no basta, que «quieto» dure 0,1 s, siempre con las semillas 0–1.
 
 En ningún caso se relanzan las semillas 100–104. Los mapas 30.000–30.499 solo sirven para comparar, nunca para ajustar.
+
+**Qué se hizo.**
+- Las cinco semillas se entrenaron con el commit de la hipótesis (`e3b7b4c`) y la misma configuración: solo cambia la semilla. Tardaron entre 22 y 31 min cada una, 2 h 3 min en total.
+- `make eval` sobre los cinco modelos finales.
+- Los cinco modelos y la heurística (`depth=2`) en los 500 mapas (30.000–30.499), con la política determinista. La heurística repite la cifra de referencia (53,2 %, fila 37,8).
+
+**Resultado oficial** (50 mapas, 10.000–10.049). **8,3 % de éxito final**, IC 95 % por bootstrap sobre semillas: 0,0–24,8 %. La heurística logra un 40,0 %.
+
+| Semilla | Éxito final (3 últimas evaluaciones) | Fila máxima media | Timeout | Primer éxito | Éxito del modelo final |
+|---|---:|---:|---:|---:|---:|
+| 100 | 0,0 % | 7,7 | 48,7 % | nunca | 0,0 % |
+| 101 | 0,0 % | 6,5 | 56,7 % | nunca | 0,0 % |
+| 102 | 0,0 % | 7,6 | 53,3 % | nunca | 0,0 % |
+| 103 | 41,3 % | 34,1 | 10,7 % | 375k | 28,0 % |
+| 104 | 0,0 % | 10,6 | 44,7 % | nunca | 0,0 % |
+| **Media** | **8,3 %** | **13,3** | **42,8 %** | – | **5,6 %** |
+
+La tabla por versión usa las semillas 100–102: **0,0 %** en v1.
+
+**Resultado en los 500 mapas** (modelos finales):
+
+| Política | Éxito | Fila máxima media | Timeout | Éxito más lento | Solo acierta PPO / solo la heurística |
+|---|---:|---:|---:|---:|---:|
+| Heurística, `depth=2` | 53,2 % | 37,8 | 0,0 % | 136 pasos | – |
+| PPO, semilla 100 | 0,0 % | 8,3 | 50,8 % | – | 0 / 266 |
+| PPO, semilla 101 | 0,0 % | 8,0 | 54,8 % | – | 0 / 266 |
+| PPO, semilla 102 | 0,0 % | 11,0 | 45,2 % | – | 0 / 266 |
+| PPO, semilla 103 | 40,4 % | 32,9 | 7,6 % | 279 pasos | 87 / 151 |
+| PPO, semilla 104 | 0,6 % | 13,9 | 37,6 % | 263 pasos | 0 / 263 |
+
+PPO acierta **45,0 puntos menos** que la heurística (IC 95 % por bootstrap sobre mapas y semillas: de −56,2 a −27,6). Pierde en cada semilla por separado, también en la 103 (McNemar exacto, p < 0,001 en las cinco).
+
+Frente a la hipótesis:
+
+| Predicción | Resultado | ¿Se cumple? |
+|---|---|---|
+| Éxito oficial en torno al 45 %, entre el 30 y el 60 % | 8,3 % | No |
+| En 500 mapas, en torno al 55 %, entre el 45 y el 65 % | 8,2 % | No |
+| No se distingue de la heurística | 45,0 puntos por debajo | No |
+| Primer 50 % de éxito después de los 400k; alguna puede no llegar | Solo llega la 103, a los 950k | No: cuatro de cinco no llegan |
+| Timeouts por debajo del 50 % antes de los 400k y del 10 % al final | La 103 baja del 50 % a los 325k y acaba en el 10,7 %. Las demás acaban entre el 44,7 y el 56,7 % | No |
+| Menos de 10 puntos entre la mejor y la peor semilla (500 mapas) | 40,4 puntos | No |
+| Unos 18 min por semilla | Entre 22 y 31 min | No |
+
+**Interpretación.**
+- **Con la configuración por defecto, PPO no aprende v1 de forma fiable en 1M pasos.** Lo único que cambia respecto a v0 es la velocidad de los vehículos, y basta para pasar del 59,3 al 8,3 %.
+- **Aprender es posible, pero depende de la semilla.** La 103 llega al 41,3 %, a la altura de la heurística en los 50 mapas, aunque por debajo en los 500. Aquí las diferencias entre semillas sí son reales, al contrario que en v0. La media no describe a ninguna: hay que enseñar las cinco.
+- **Las semillas malas no se quedan quietas: se mueven sin avanzar.** En sus partidas que acaban por tiempo, entre el 18 y el 43 % de las acciones son «quieto», entre el 38 y el 55 % son pasos a los lados y solo entre el 9 y el 15 %, hacia delante. No es la fase de «quieto» de #9.
+- **Es posible que 1M pasos se quede corto**, pero no está probado. En las cuatro malas los timeouts bajan al final (de una media del 82–92 % en la primera mitad al 45–57 % en las 3 últimas evaluaciones) sin que eso traiga éxitos.
+- **Entrenar en v0 sirve más que empezar en v1.** Los modelos de v0 logran entre un 5,6 y un 14,6 % en v1 sin haberlo visto, más que cuatro de las cinco semillas entrenadas en él. Continuar en v1 desde un modelo de v0 es una alternativa si los ajustes no bastan.
+
+**Decisión** (con la regla fijada antes). El intervalo está entero por debajo de 0: **no se pasa a v2 todavía**. Se prueba primero un `ent_coef` mayor en v1, con las semillas 0–1. Las semillas 100–104 no se relanzan.
+
+**Pendiente.**
+- Escribir la hipótesis de `ent_coef` antes de lanzar.
+- Revisar la ablación (#13): su brazo «progreso» son estas cinco semillas. Con cuatro de ellas en el 0 %, queda poco margen para que la recompensa escasa salga peor.
+
+---
+
+## 2026-12-30 · Hipótesis: `ent_coef` en v1 (#12, Xabi)
+
+**Objetivo.** Ver si un `ent_coef` mayor hace que PPO aprenda v1 de forma fiable en 1M pasos. Es el primer ajuste que pedía la regla de la entrada anterior. Antes de escribir la hipótesis se ha mirado qué les pasa a las semillas malas, sin entrenar nada.
+
+**Diagnóstico previo.** Curvas de TensorBoard y `eval.csv` de las ejecuciones ya hechas, y los modelos finales jugando v1 en los 50 mapas de ajuste (20.000–20.049):
+
+| Modelo | Éxito | Fila máxima media | Timeout | P(adelante) con tráfico delante | Valor estimado con tráfico delante | Filas por muerte |
+|---|---:|---:|---:|---:|---:|---:|
+| v1, semilla 100 | 0 % | 8,2 | 44 % | 0,11 | −0,14 | 14,6 |
+| v1, semilla 101 | 0 % | 8,3 | 50 % | 0,08 | −0,13 | 16,5 |
+| v1, semilla 102 | 0 % | 9,4 | 46 % | 0,11 | −0,07 | 17,3 |
+| v1, semilla 104 | 0 % | 14,0 | 26 % | 0,17 | 0,20 | 18,9 |
+| v1, semilla 103 | 30 % | 29,4 | 8 % | 0,32 | 1,39 | 47,4 |
+| v0, semillas 100–102 | 4–12 % | 14,4–20,1 | 0–2 % | 0,37–0,39 | 1,55–1,76 | 15,3–22,9 |
+
+- **Se atascan delante del tráfico.** Las cuatro malas pasan entre el 71 y el 75 % de los pasos con una fila de coches o camiones delante, y casi nunca eligen avanzar.
+- **No les falta exploración.** Entre los 200k y los 900k pasos, su entropía está entre 0,77 y 0,99 (el máximo con 5 acciones es 1,61). En las que aprenden baja a 0,39–0,51 después de despegar.
+- **Lo que parece fallar es la cuenta entre riesgo y premio.** Una fila paga 0,1 y morir resta 1, así que, sin contar la meta, avanzar solo compensa si se cruzan más de 10 filas por muerte. En ese mismo tramo, el retorno de entrenamiento de las cuatro está en torno a 0 (entre −0,18 y 0,10): moverse a los lados sale igual de bien que intentarlo.
+- **Las cuatro empiezan a avanzar justo al final.** La fila máxima media pasa de 5, y ya no baja de ahí, a los 900k, 975k, 975k y 925k pasos (semillas 100, 101, 102 y 104). En la 103 fue a los 325k, y en v0, entre los 100k y los 250k. Desde ese punto hasta la primera evaluación con un 30 % de éxito pasaron 300k pasos en la 103 y entre 100k y 150k en v0. Con 1M pasos, a las malas no les dio tiempo. El umbral de 5 filas se ha elegido después de ver las curvas.
+
+**¿Ataca `ent_coef` el problema?** Creo que no. Más entropía reparte más las acciones, pero no cambia cuánto paga avanzar, y cruzar con más acciones al azar mata más. Podría incluso retrasar el despegue, que en todas las semillas buenas coincide con una bajada de la entropía. Se prueba porque la regla estaba fijada y porque descartarlo cuesta unas dos horas.
+
+**¿Y partir de los modelos de v0?** Ataca el problema de forma más directa: esos modelos ya avanzan ante el tráfico y en v1 fallan por morir (88–94 %), no por quedarse parados. Pero no puede ser el siguiente paso sin hablarlo:
+- El diseño deja el *curriculum* fuera de la fase 1 (sección 6 y decisión D2): cada versión se entrena desde cero.
+- Serían 2M pasos en total, así que habría que compararlo con 2M pasos desde cero en v1, no con las cinco semillas de 1M.
+- No sirve para la ablación (#13), que necesita entrenar desde cero.
+- `train.py` no permite continuar desde un modelo.
+
+**Qué se va a lanzar.** v1 con `ppo.yaml`, cambiando solo `ent_coef`. Son 1M pasos por ejecución, cuatro en total:
+
+| `ent_coef` | Semillas | Carpeta |
+|---|---|---|
+| 0,03 (3 veces el actual) | 0 y 1 | `runs_ent/0.03/` |
+| 0,1 (10 veces el actual) | 0 y 1 | `runs_ent/0.1/` |
+
+- Con dos valores se ve si el efecto crece con `ent_coef`. Si solo se probara 0,03 y fallara, quedaría la duda de si era poco.
+- Cada valor va en su carpeta porque, si no, los dos escribirían en `runs/v1/ppo/seed_0/`.
+- La referencia con 0,01 son las cinco semillas ya entrenadas, que no se relanzan: aprende una de cinco.
+- Tiempo: entre 22 y 31 min por ejecución, de 1 h 30 min a 2 h en total, una detrás de otra. Si cabe en memoria, de dos en dos.
+- Se entrena con un hilo de torch (`OMP_NUM_THREADS=1`), y la referencia, con los que usa por defecto. Cambia la velocidad (#9) y, como mucho, el redondeo; no el algoritmo.
+
+**Hipótesis (escrita antes de lanzar).**
+- **Éxito:** ningún valor funciona según el criterio de abajo. Con 0,03 aprende como mucho una de las dos semillas. Con 0,1, ninguna.
+- **Entropía** (media entre los 200k y los 900k pasos, en las semillas que no despeguen antes): entre 1,0 y 1,2 con 0,03, y por encima de 1,2 con 0,1.
+- **Despegue** (fila máxima media de 5 o más, sin volver a bajar): con 0,03, después de los 600k pasos en al menos una semilla. Con 0,1, en ninguna antes de 1M.
+- **Timeouts al final** (3 últimas evaluaciones): por encima del 40 % en las semillas que no aprendan.
+
+Si 0,03 hace despegar a las dos semillas antes de los 400k pasos, mi explicación está mal y sí faltaba exploración.
+
+**Cómo se decide** (fijado antes de lanzar). Se mide el éxito del modelo final, con la política determinista, en 200 mapas de ajuste (20.000–20.199). No se usan los oficiales (10.000–10.049) ni los 30.000–30.499. `eval.csv` se calcula siempre en los oficiales, así que solo sirve para describir las curvas. Una semilla **aprende** si llega al 25 % de éxito: las malas se quedan entre el 0 y el 0,6 % en 500 mapas, y la 103 logra un 40,4 %.
+- **Aprenden las dos semillas de un valor:** ese valor funciona. Si pasa con los dos, se elige el de mayor éxito medio. Si con 0,01 aprende una de cada cinco semillas, que salgan dos de dos por azar tiene un 4 % de probabilidad por valor, y un 8 % de que pase en alguno de los dos. Es un indicio, no una prueba: antes de cambiar `ppo.yaml` hay que confirmarlo con semillas nuevas.
+- **Aprende solo una:** no basta. Con 0,01 pasaría al menos una vez de cada tres por azar (36 %).
+- **No aprende ninguna:** `ent_coef` se descarta y se queda en 0,01.
+
+No se añaden valores ni semillas después de ver los resultados.
+
+**Si no funciona.** La regla de la entrada anterior pasa a que «quieto» dure 0,1 s. Con este diagnóstico propongo cambiar el orden y probar antes **2M pasos desde cero** en v1, con las semillas 0–1 y sin tocar nada más (unos 45–60 min por semilla). Comprueba directamente si a las malas les faltaba tiempo, no cambia el MDP y es la referencia que haría falta para partir de v0. Está por decidir.
+
+**Pendiente.** Lanzar las cuatro ejecuciones con el commit de esta hipótesis y escribir el resultado.
