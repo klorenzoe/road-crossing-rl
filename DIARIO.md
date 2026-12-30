@@ -261,3 +261,18 @@ No son las cifras del informe: esas salen de los mapas 10.000–10.049 en #11.
 - No tiene en cuenta la cámara, porque apenas causa muertes.
 
 **Pendiente.** #11: cifras oficiales en v0–v3 y `max_steps`. En el prototipo, el éxito más lento tardó 141 pasos, así que 300 parece suficiente.
+
+---
+
+## 2026-12-30 · Análisis por nivel y baselines (Mauro)
+
+**Objetivo.** Evitar que las estadísticas y gráficas mezclen niveles y mostrar las políticas de referencia en las curvas de aprendizaje.
+
+**Qué se hizo.**
+- `analysis/stats.py`: resumen de éxito separado por nivel y algoritmo, e intervalo bootstrap del IQM.
+- `analysis/plots.py`: IQM en la gráfica 02, causas de muerte y fila máxima separadas por nivel, comparación PPO de la gráfica 06 filtrada a v3 y líneas horizontales de baselines desde C5.
+- Tests de regresión en `tests/train/test_mauro.py`.
+
+**Resultado.** 11 tests de Mauro pasan en 4,1 s; `make test` pasa con 209 tests en 88,2 s.
+
+**Decisiones / Pendiente.** No se generaron resultados oficiales ni se regeneraron las gráficas: las evaluaciones de #11 en las semillas 10.000–10.049 siguen pendientes.
