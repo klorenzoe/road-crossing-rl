@@ -875,4 +875,75 @@ Si los modelos se quedan por debajo de la fila 20, como los de v1, la explicaci�
 
 En la tabla va lo que salga. No se repite ninguna semilla, y los mapas 30.000–30.499 solo sirven para comparar.
 
-**Pendiente.** Lanzar las tres semillas con el commit de esta hipótesis y escribir el resultado.
+**Qué se hizo** (31 dic).
+- Las tres semillas, con el commit de la hipótesis (`c608854`), a la vez y una sola vez cada una. Tardaron entre 32,7 y 33,9 min.
+- `make eval` sobre los tres modelos finales.
+- Los tres modelos en los 500 mapas (30.000–30.499), con la política determinista. Las referencias son las de la tabla de arriba, sin repetirlas.
+- Después, un diagnóstico sin entrenar nada, en mapas de ajuste (20.000–20.099).
+- `make test`: 220 tests en verde. No se ha tocado código.
+
+**Resultado oficial** (50 mapas, 10.000–10.049). **0,0 % de éxito final en las tres semillas.** Con las tres en 0, el IC por bootstrap no dice nada (0,0–0,0 %). La heurística logra un 4,0 % con `depth=2` y un 26,0 % con `depth=4`.
+
+| Semilla | Éxito final (3 últimas evaluaciones) | Fila máxima media | Timeout | Despegue | Éxito del modelo final |
+|---|---:|---:|---:|---:|---:|
+| 100 | 0,0 % | 15,3 | 34,0 % | 225k | 0,0 % |
+| 101 | 0,0 % | 14,7 | 36,7 % | 375k | 0,0 % |
+| 102 | 0,0 % | 12,1 | 50,0 % | 425k | 0,0 % |
+| **Media** | **0,0 %** | **14,0** | **40,2 %** | – | **0,0 %** |
+
+**Resultado en los 500 mapas** (modelos finales):
+
+| Política | Éxito | Fila máxima media | Timeout | Llega a la fila 20 | Llega a la fila 40 |
+|---|---:|---:|---:|---:|---:|
+| Heurística, `depth=2` | 5,0 % | 21,7 | 0,0 % | 49 % | 14 % |
+| Heurística, `depth=4` | 19,0 % | 26,6 | 0,0 % | 57 % | 30 % |
+| `ppo_ent`, semilla 100 | 0,2 % | 16,2 | 32,8 % | 34,8 % | 0,8 % |
+| `ppo_ent`, semilla 101 | 0,0 % | 16,0 | 37,0 % | 35,2 % | 0,4 % |
+| `ppo_ent`, semilla 102 | 0,0 % | 13,1 | 48,8 % | 20,4 % | 0,0 % |
+| **`ppo_ent`, media** | **0,1 %** | **15,1** | **39,5 %** | **30,1 %** | **0,4 %** |
+
+Entre las tres ganan una sola partida de 1.500. Diferencia de éxito, con IC 95 % por bootstrap sobre mapas y semillas:
+- **Frente a `depth=2`:** −4,9 puntos (de −7,0 a −3,1).
+- **Frente a `depth=4`:** −18,9 puntos (de −22,4 a −15,5).
+- **Por separado,** las tres semillas son peores que las dos heurísticas (McNemar exacto, p < 0,001 en los seis casos).
+
+Frente a la hipótesis:
+
+| Predicción | Resultado | ¿Se cumple? |
+|---|---|---|
+| Éxito oficial en torno al 18 %, entre el 8 y el 30 % | 0,0 % | No |
+| En 500 mapas, en torno al 18 %, entre el 8 y el 28 % | 0,1 % | No |
+| Por encima de `depth=2` | 4,9 puntos por debajo | No |
+| No se distingue de `depth=4` | 18,9 puntos por debajo | No |
+| Fila máxima media entre 25 y 31 | 15,1 | No |
+| Despegue antes de los 350k pasos en las tres | 225k, 375k y 425k | No (solo la 100) |
+| Al menos el 60 % llega a la fila 20 | 30,1 % | No |
+| Menos del 40 % llega a la 40 | 0,4 % | Sí, pero porque casi nadie pasa de la 20 |
+| Timeouts por debajo del 10 % en cada semilla | Entre el 32,8 y el 48,8 % | No |
+
+**Diagnóstico** (exploratorio, sin hipótesis previa). Los modelos de v1 y de v2, semillas 100–102, jugando en los dos niveles, en 100 mapas de ajuste:
+
+| Entrenado en | Juega en | Éxito | Fila máxima media | Timeout | Acciones «adelante» |
+|---|---|---:|---:|---:|---:|
+| v1 | v1 | 50 % | 36,2 | 6 % | 38 % |
+| v1 | v2 | 1 % | 19,6 | 5 % | 36 % |
+| v2 | v1 | 4 % | 21,1 | 50 % | 23 % |
+| v2 | v2 | 0 % | 15,4 | 40 % | 20 % |
+
+- **Entrenar en v2 sale peor que entrenar en v1, incluso para jugar en v2.** En los 500 mapas, los modelos de v1 con las mismas semillas llegan de media a la fila 19,0, y los de v2, a la 15,1 (−3,9 filas; IC 95 %: de −5,9 a −2,2).
+- **No han aprendido a cruzar bien ni sin *speedup*.** En v1, donde el tráfico no se acelera, solo aciertan el 4 %.
+- **Avanzan poco.** Avanzan en una de cada cinco acciones y muchas veces agotan los 300 pasos, casi siempre sin acabar parados. En los timeouts de v2, la fila máxima mediana está entre la 14 y la 18,5.
+- **Aprenden mucho más despacio.** A los 500k pasos, cuando `ent_coef` ya ha bajado a 0,01, los de v1 iban por las filas 25–27 y los de v2, por las 8–13.
+
+**Interpretación.**
+- **La explicación de la hipótesis estaba mal.** Dije que lo difícil sería el final y que, si se quedaban por debajo de la fila 20, el *speedup* estorbaría desde el principio. Ha pasado lo segundo: el problema está en el aprendizaje, no solo en las últimas filas.
+- **Causa probable, sin demostrar:** en v2, avanzar acelera el tráfico, así que cada fila ganada hace más peligroso lo que queda y la prudencia compensa antes. Además, el calendario de `ent_coef`, elegido en v1, deja de explorar a los 500k pasos, cuando en v2 todavía se está aprendiendo lo básico. Con estos datos no se puede separar un efecto del otro.
+- **No está claro que baste con más pasos.** La 102 seguía subiendo al final (fila 13 en la última evaluación), pero la 100 no mejora desde los 625k (oscila entre las filas 14 y 21).
+
+**Decisión** (con la regla fijada antes). El intervalo frente a `depth=2` queda entero por debajo de 0: **no se pasa a v3 todavía.** En la tabla va el 0,0 %. No se repite ninguna semilla ni se abre otra ronda de ajustes sin acordarlo con el equipo.
+
+**Pendiente.** Decidir con el equipo, con la entrega el 11 de enero. Las pruebas irían con semillas y mapas de ajuste:
+- **Partir del modelo de v1** y seguir entrenando en v2. Es la opción que mejor encaja con el diagnóstico, porque los de v1 ya llegan más lejos en v2 que los entrenados desde cero. Hay que añadir a `train.py` la carga de un modelo, y en la tabla ya no sería PPO desde cero.
+- **Alargar el calendario y el presupuesto** (p. ej. 2M pasos, con `ent_coef` bajando durante 1M). No toca código, pero cuesta el doble de cómputo y v2 dejaría de tener el mismo presupuesto que v1.
+- **Dejar v2 como está** y contarlo en el informe (#14) como el coste del *speedup*.
+- **Avisar a Alberto:** v3 también tiene *speedup*, más la cámara, así que el «PPO por defecto» de v3 corre el mismo riesgo.
