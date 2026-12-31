@@ -947,3 +947,51 @@ Frente a la hipótesis:
 - **Alargar el calendario y el presupuesto** (p. ej. 2M pasos, con `ent_coef` bajando durante 1M). No toca código, pero cuesta el doble de cómputo y v2 dejaría de tener el mismo presupuesto que v1.
 - **Dejar v2 como está** y contarlo en el informe (#14) como el coste del *speedup*.
 - **Avisar a Alberto:** v3 también tiene *speedup*, más la cámara, así que el «PPO por defecto» de v3 corre el mismo riesgo.
+
+---
+
+## 2026-12-31 · Hipótesis: v2 con 2M pasos desde cero (#12, Xabi)
+
+**Objetivo.** Ver si PPO aprende v2 desde cero con el doble de pasos y un calendario de `ent_coef` el doble de largo. Con 1M se queda en el 0,0 % (entrada anterior).
+
+**Por qué esto primero** (decidido, Xabi). De las opciones que quedaban abiertas es la única que respeta la decisión D2 (cada versión se entrena desde cero) sin tocar el MDP. Partir del modelo de v1 queda para después, y solo si esto falla y el equipo está de acuerdo. Entonces este experimento haría falta igualmente: 1M en v1 más 1M en v2 hay que compararlo con 2M desde cero, no con 1M.
+
+**Diagnóstico previo**, sin entrenar nada:
+- **La observación no pierde información con el *speedup*.** La velocidad de cada fila ya incluye el multiplicador y no se satura: 376 px/s como máximo, con la escala en 500.
+- **Avanzar compensa mucho menos que en v1.** Con sorteo de acciones, como al entrenar, los modelos de v2 cruzan entre 17,1 y 22,4 filas por muerte (100 mapas de ajuste, semillas 100–102), y los de v1 en v1, entre 54,9 y 63,2. Por debajo de 10, avanzar deja de compensar. Es una media de toda la partida: en las filas altas, con el tráfico más rápido, será menor.
+
+**Referencia, medida antes de lanzar** (v2, 200 mapas de ajuste, 20.000–20.199):
+
+| Política | Éxito | Fila máxima media | Timeout | Llega a la fila 20 | Llega a la fila 40 |
+|---|---:|---:|---:|---:|---:|
+| Heurística, `depth=2` (el listón) | 3,5 % | 20,3 | 0,0 % | 45,5 % | 9,5 % |
+| Heurística, `depth=4` | 16,5 % | 24,9 | 0,0 % | 53,0 % | 26,5 % |
+| Modelos de v1, semillas 0–2, sin entrenar en v2 | 0,0–1,0 % | 18,2–21,1 | 4,0–5,5 % | 42,0–54,5 % | 2,5–6,5 % |
+
+**Qué se va a lanzar.** v2 con `ppo_ent`, 2M pasos, semillas de ajuste 0, 1 y 2, cambiando solo el calendario: `ent_coef` baja de 0,1 a 0,01 durante 1M pasos, para que tenga la misma forma que con 1M. Las tres a la vez, con un hilo de torch y `--no-subproc`: unos 70 min. Resultados en `runs_2m/`.
+
+`train.py --algo ppo_ent --level v2 --seed N --no-subproc --runs-dir runs_2m --steps 2e6 --ent-final 0.01 --ent-decay-steps 1e6`
+
+**Hipótesis (escrita antes de lanzar).** En los 200 mapas de ajuste, modelos finales:
+- **Éxito:** en torno al 2 % de media, entre el 0 y el 8 %. No espero que llegue al listón de abajo.
+- **Fila máxima media:** entre 15 y 21.
+- **Timeouts:** por encima del 20 % en cada semilla.
+
+Si las tres pasan del 10 %, estaba equivocado: a PPO le faltaban pasos y exploración, y no un punto de partida mejor.
+
+**Cómo se decide** (fijado antes de lanzar). Éxito del modelo final, determinista, en los mapas 20.000–20.199. `eval.csv` usa los mapas oficiales, así que solo sirve para describir las curvas. Una semilla **aprende v2** si llega al **10 %**: es casi el triple del listón, y una política igual de buena que `depth=2` lo alcanzaría por azar menos de una vez de cada 10.000.
+- **Aprenden las tres:** se propone medirlo en v2 con las semillas 100–102 y los mapas oficiales, con su propia hipótesis. En la tabla iría en una fila aparte, por el cambio de presupuesto, junto al 0,0 % con 1M, que no se sustituye.
+- **Aprenden dos o menos:** no es fiable y se descarta. Se habla con el equipo si se prueba partir de v1. No se prueban más variantes desde cero: la entrega es el 11 de enero.
+
+No se cambian el listón, los pasos ni las semillas después de ver los resultados.
+
+**Preparado, sin lanzar: partir del modelo de v1.** El diseño (sección 6) dice que «ya es un *curriculum* manual», y D2 lo deja fuera de la fase 1, así que necesita el acuerdo del equipo y su propia hipótesis. Sería 1M en v2 desde los modelos de ajuste de v1 (`runs_ent/dec/`), con las mismas semillas.
+- **Opción nueva `--init-from CARPETA`** (`train.py` y `training/common.py`, de Alberto), que también se puede poner en el YAML (`init_from`). Carga los pesos y el estado de Adam de otra ejecución. Los hiperparámetros son los de la configuración nueva y los pasos cuentan desde 0. `{seed}` se cambia por la semilla.
+- **Comprobaciones.** Antes de crear o borrar nada, mira que coincidan el algoritmo, la versión de la observación y las acciones, y que la carpeta de partida no sea la de salida.
+- **Registro.** El origen queda en `config.json` y `meta.json`, con su commit, sus pasos y el SHA-256 del modelo. Los `total_steps` de `meta.json` son solo los de esa ejecución.
+- **Configuración `ppo_ent_ft`:** `ppo.yaml` (`ent_coef` 0,01, donde acaba el calendario de `ppo_ent`) más el modelo de v1 de la misma semilla.
+- **Sin la opción nada cambia:** 4.096 pasos en v2 dan los mismos pesos y el mismo `eval.csv` que antes. Pasan los 224 tests, cuatro de ellos nuevos, y `check-env`.
+
+**Pendiente.**
+- Escribir el resultado.
+- Avisar a Alberto de `--init-from`, además de los cambios anteriores en `train.py`.
