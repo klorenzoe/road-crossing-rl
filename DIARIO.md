@@ -992,6 +992,37 @@ No se cambian el listón, los pasos ni las semillas después de ver los resultad
 - **Configuración `ppo_ent_ft`:** `ppo.yaml` (`ent_coef` 0,01, donde acaba el calendario de `ppo_ent`) más el modelo de v1 de la misma semilla.
 - **Sin la opción nada cambia:** 4.096 pasos en v2 dan los mismos pesos y el mismo `eval.csv` que antes. Pasan los 224 tests, cuatro de ellos nuevos, y `check-env`.
 
+**Qué se hizo.** Las tres semillas, con el commit de la hipótesis (`80d8bf5`), a la vez y una sola vez cada una. Tardaron entre 53,8 y 55,1 min. Después, los tres modelos finales en los 200 mapas de ajuste (20.000–20.199), con la política determinista.
+
+**Resultado.** Ninguna semilla llega al 10 %.
+
+| Política | Éxito | Fila máxima media | Timeout | Llega a la fila 20 | Llega a la fila 40 | Despegue | Éxito en `eval.csv` (3 últimas) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 2M desde cero, semilla 0 | 1,0 % | 19,8 | 20,5 % | 49,0 % | 7,5 % | 575k | 1,3 % |
+| 2M desde cero, semilla 1 | 0,0 % | 17,1 | 41,5 % | 39,0 % | 0,0 % | 350k | 0,0 % |
+| 2M desde cero, semilla 2 | 3,0 % | 24,6 | 23,5 % | 61,0 % | 17,0 % | 225k | 1,3 % |
+| **Media** | **1,3 %** | **20,5** | **28,5 %** | **49,7 %** | **8,2 %** | – | **0,9 %** |
+| Heurística, `depth=2` | 3,5 % | 20,3 | 0,0 % | 45,5 % | 9,5 % | – | – |
+| Heurística, `depth=4` | 16,5 % | 24,9 | 0,0 % | 53,0 % | 26,5 % | – | – |
+
+Diferencia de éxito, con IC 95 % por bootstrap sobre mapas y semillas: −2,2 puntos frente a `depth=2` (de −5,5 a 1,2) y −15,2 frente a `depth=4` (de −20,8 a −9,7).
+
+Frente a la hipótesis:
+
+| Predicción | Resultado | ¿Se cumple? |
+|---|---|---|
+| Éxito en torno al 2 %, entre el 0 y el 8 % | 1,3 % | Sí |
+| Fila máxima media entre 15 y 21 | 20,5 | Sí |
+| Timeouts por encima del 20 % en cada semilla | Entre el 20,5 y el 41,5 % | Sí, la 0 por poco |
+
+**Interpretación.**
+- **Con el doble de pasos avanza más, pero no llega a la meta.** En los 50 mapas de `eval.csv`, la fila máxima media de las 3 últimas evaluaciones pasa de 14,0 a 20,0. Son semillas distintas de las de 1M, así que es una comparación orientativa.
+- **Entrenar 2M pasos en v2 no se distingue de no entrenar nada en v2.** Los modelos de v1 con las mismas semillas llegan en estos mapas a la fila 19,4; estos, 1,1 filas más (IC 95 %: de −1,8 a 4,0).
+- **No está claro que alargar más baste.** Las semillas 0 y 1 están estancadas desde los 1,4M pasos, en torno a las filas 16–18. La 2 seguía mejorando al final (de la fila 19,6 a la 24,3 en los últimos 600k), pero es la mejor de las tres y se queda en el 3,0 %.
+- **Sigue agotando el tiempo:** más de una de cada cuatro partidas acaba en timeout, y en las heurísticas, ninguna.
+
+**Decisión** (con la regla fijada antes). No aprende ninguna: **se descarta, y no se prueban más variantes desde cero.** Toca hablar con el equipo si se prueba partir del modelo de v1. Mientras tanto, v2 se queda en el 0,0 % oficial y no se pasa a v3.
+
 **Pendiente.**
-- Escribir el resultado.
-- Avisar a Alberto de `--init-from`, además de los cambios anteriores en `train.py`.
+- **Acordar con el equipo** si se parte del modelo de v1 (D2), preguntado en #31. Si se acepta, hay que escribir su hipótesis antes de lanzar; la comparación con 2M desde cero ya está hecha. Si no, v2 se cuenta en el informe (#14) con el 0,0 %.
+- Avisar a Alberto de `--init-from` y de los cambios anteriores en `train.py`, y de que v3 también lleva *speedup*.
