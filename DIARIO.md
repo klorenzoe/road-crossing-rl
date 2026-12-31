@@ -1116,3 +1116,52 @@ Frente a la hipótesis:
 - **Decidir con el equipo qué se hace con v3.** Tiene el mismo *speedup* y además la cámara, y #12 comparte esas ejecuciones con Alberto.
 - Contar el resultado en #31.
 - Avisar a Alberto de los cambios en `train.py`.
+
+---
+
+## 2026-12-31 · Hipótesis: PPO en v3, semillas de reporte (#12, Xabi)
+
+**Objetivo.** Medir `ppo_ent` en v3, la última versión de la fase 1. Respecto a v2 solo cambia la cámara: a los 2 s empieza a avanzar sola, y el agente muere si se queda más de 5 filas por detrás.
+
+**Por qué se pasa a v3 sin haber superado v2.** #12 lo permite si se documenta el motivo, y está en las entradas anteriores: v2 se cierra en el 0,0 %. La tabla por versión necesita la fila de v3 aunque sea baja.
+
+**Reparto** (propuesto por Xabi, por confirmar con Alberto). #12 preveía compartir las ejecuciones de `ppo`. En su lugar, Xabi lanza `ppo_ent` y Alberto, `ppo`, los dos con las semillas 100–104 y 2M pasos. Así la serie de `ppo_ent` queda completa (v1, v2 y v3), Alberto tiene su configuración por defecto y las dos se pueden comparar en v3.
+
+**Referencia, medida antes de lanzar** (v3, mapas 30.000–30.499):
+
+| Política | Éxito | Fila máxima media | Muere por la cámara | Timeout | Llega a la fila 20 | Llega a la fila 40 |
+|---|---:|---:|---:|---:|---:|---:|
+| Heurística, `depth=2` (el listón) | 5,0 % | 21,7 | 0,2 % | 0,0 % | 48,8 % | 13,8 % |
+| Heurística, `depth=4` | 18,8 % | 26,5 | 0,4 % | 0,0 % | 56,4 % | 29,6 % |
+| `ppo_ent` entrenado en v1, semillas 100–104 | 0,0–0,2 % | 17,6–19,1 | 8,8–15,0 % | 0,0 % | 39,6–45,6 % | 1,8–2,8 % |
+| `ppo_ent` entrenado en v2, semillas 100–102 | 0,0 % | 10,1–12,7 | 58,4–75,6 % | 0,0 % | 9,6–20,4 % | 0,0–0,2 % |
+
+- **A las heurísticas la cámara no les cuesta nada:** sacan lo mismo que en v2. Lo difícil de v3 para una política que avanza sigue siendo el *speedup*.
+- **A los modelos de v2 los mata la cámara.** Se quedaban dando vueltas, y aquí eso es morir.
+- **Quedarse quieto deja de salir gratis.** En v1 y v2, no avanzar daba 0 y morir, −1, así que el agente podía estancarse ahí. En v3, no avanzar también acaba en −1.
+
+**Qué se va a lanzar.** v3 con `ppo_ent.yaml` sin cambios, semillas 100–104, 2M pasos (el presupuesto de v3) y evaluación cada 25k en los mapas 10.000–10.049. El calendario de `ent_coef` sigue siendo el de v1 y v2 (500k pasos), para que sea la misma configuración. En dos tandas (tres y dos semillas), con un hilo de torch y `--no-subproc`: algo menos de dos horas. Resultados en `runs/v3/ppo_ent/seed_<n>/`.
+
+`train.py --algo ppo_ent --level v3 --seed N --no-subproc`
+
+**Hipótesis (escrita antes de lanzar).**
+- **Éxito final oficial** (media de las 3 últimas evaluaciones, cinco semillas): en torno al 3 %, entre el 0 y el 10 %. La heurística logra un 4,0 % con `depth=2` y un 26,0 % con `depth=4` en esos 50 mapas.
+- **En 500 mapas** (modelos finales): en torno al 3 %, entre el 0 y el 10 %. Sin poder distinguirse de `depth=2` (5,0 %) y por debajo de `depth=4` (18,8 %).
+- **Fila máxima media** en los 500 mapas: entre 17 y 25. Más que `ppo_ent` en v2 con 1M pasos (15,1), aunque v3 tiene una dificultad más. Parte de la mejora puede venir de los 2M pasos: en v2 desde cero dieron 20,5, con otras semillas y otros mapas.
+- **Despegue** (fila máxima media de 5 o más, sin volver a bajar): antes de los 300k pasos en al menos cuatro de las cinco. En v2 fue a los 225k, 375k y 425k.
+- **Muertes por la cámara** en los 500 mapas: entre el 5 y el 30 % en cada semilla. **Timeouts:** por debajo del 1 %.
+- **Frente a `ppo`** (cuando estén las ejecuciones de Alberto): menos diferencia que en v1, donde eran 41,6 puntos de éxito. Espero menos de 5 puntos, y menos de 5 filas de fila máxima media, porque el atasco del que saca `ent_coef` alto aquí tiene menos sentido.
+
+Hay dos resultados que tirarían mi explicación:
+- **El despegue no se adelanta respecto a v2:** el problema de v2 no era que quedarse parado saliera gratis.
+- **No supera la fila 18,2** (la media de los modelos de v1 sin entrenar en v3): entrenar desde cero en v3 no aportaría nada, como pasó en v2.
+
+**Cómo se decide** (fijado antes de ver los resultados). Es la última versión, así que no hay que decidir si se pasa a otra. La cifra del informe es la oficial, salga lo que salga. Para las conclusiones se usan los 500 mapas, con IC 95 % por bootstrap sobre mapas y semillas:
+- **Frente a cada heurística,** en éxito: se dice que PPO la supera o pierde solo si el intervalo queda entero a un lado del 0. Si lo incluye, no se distinguen.
+- **Frente a `ppo`,** en éxito y, si los dos se quedan cerca del 0 %, en fila máxima media.
+
+No se cambia la configuración después ni se repite ninguna semilla. No se abre otra ronda de ajustes en v3 para #12: el ajuste de esta versión es el de Alberto con Optuna.
+
+**Pendiente.**
+- Confirmar el reparto con Alberto, y que los dos usen el mismo código de `train.py`.
+- Lanzar las cinco semillas con el commit de esta hipótesis y escribir el resultado.
