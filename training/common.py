@@ -54,6 +54,7 @@ class AlgoConfig:
     policy: str = "MlpPolicy"
     hyperparams: dict = field(default_factory=dict)
     ent_schedule: dict | None = None  # {final, decay_steps}: ent_coef baja desde el de hyperparams
+    init_from: str | None = None  # ejecución de la que se parte; {seed} = semilla. None = desde cero
 
     @classmethod
     def load(cls, name_or_path: str) -> "AlgoConfig":
@@ -65,7 +66,7 @@ class AlgoConfig:
             raise FileNotFoundError(f"No existe {path}. Configuraciones disponibles: {available}")
         data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
         data.setdefault("name", path.stem)
-        known = {"name", "algo", "n_envs", "policy", "hyperparams", "ent_schedule"}
+        known = {"name", "algo", "n_envs", "policy", "hyperparams", "ent_schedule", "init_from"}
         unknown = set(data) - known
         if unknown:
             raise KeyError(f"Claves desconocidas en {path.name}: {sorted(unknown)}")
@@ -76,7 +77,7 @@ class AlgoConfig:
 
     def with_overrides(self, overrides: dict) -> "AlgoConfig":
         hp = {**self.hyperparams, **overrides}
-        return AlgoConfig(self.name, self.algo, self.n_envs, self.policy, hp, self.ent_schedule)
+        return AlgoConfig(self.name, self.algo, self.n_envs, self.policy, hp, self.ent_schedule, self.init_from)
 
 
 def parse_overrides(items: list[str] | None) -> dict:

@@ -1,0 +1,18 @@
+# PPO que sigue entrenando desde el modelo de v1 (#12): pesos de ppo_ent en v1 con
+# la misma semilla y ent_coef en 0,01, donde acabó su calendario (ver DIARIO.md, 31 dic).
+name: ppo_ent_ft
+algo: ppo
+n_envs: 8
+policy: MlpPolicy
+hyperparams:
+  n_steps: 256
+  batch_size: 256
+  n_epochs: 10
+  learning_rate: 3.0e-4
+  gamma: 0.99
+  gae_lambda: 0.95
+  clip_range: 0.2
+  ent_coef: 0.01
+  policy_kwargs:
+    net_arch: [256, 256]
+init_from: runs/v1/ppo_ent/seed_{seed}   # {seed} = la semilla de la ejecución
