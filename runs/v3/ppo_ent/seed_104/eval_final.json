@@ -1,0 +1,14 @@
+{
+  "level": "v3",
+  "n_maps": 50,
+  "evaluator": "evaluate.evaluate_model",
+  "created": "2026-12-31T15:41:05+01:00",
+  "success_rate": 0.14,
+  "mean_max_row": 29.0,
+  "mean_return": 2.1800000000000006,
+  "mean_len": 92.74,
+  "death_car": 0.38,
+  "death_truck": 0.32,
+  "death_camera": 0.16,
+  "timeout": 0.0
+}

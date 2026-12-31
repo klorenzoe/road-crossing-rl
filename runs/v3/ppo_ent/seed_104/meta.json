@@ -1,0 +1,15 @@
+{
+  "algo": "ppo",
+  "level": "v3",
+  "obs_version": "grid-7x17x3+4-v1",
+  "n_actions": 5,
+  "seed": 104,
+  "total_steps": 2000896,
+  "git_commit": "233246e",
+  "sb3": "2.9.2",
+  "created": "2026-12-31T15:40:21+01:00",
+  "algo_config": "ppo_ent",
+  "init_from": null,
+  "train_seconds": 1736.6,
+  "final_success_rate": 0.06666666666666667
+}
