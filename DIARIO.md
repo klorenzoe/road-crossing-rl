@@ -1162,6 +1162,81 @@ Hay dos resultados que tirarían mi explicación:
 
 No se cambia la configuración después ni se repite ninguna semilla. No se abre otra ronda de ajustes en v3 para #12: el ajuste de esta versión es el de Alberto con Optuna.
 
+**Qué se hizo.**
+- Las cinco semillas, con el commit de la hipótesis (`233246e`) y una sola vez cada una, hasta tres a la vez. Tardaron entre 28,9 y 38,5 min: alrededor de 1 h 10 min en total.
+- `make eval` sobre los cinco modelos finales.
+- Los cinco modelos en los 500 mapas (30.000–30.499), con la política determinista. Las referencias son las de la tabla de arriba, sin repetirlas.
+- El reparto se le propuso a Alberto en #12, con las ejecuciones ya en marcha. Falta su respuesta.
+
+**Resultado oficial** (50 mapas, 10.000–10.049). **12,3 % de éxito final**, IC 95 % por bootstrap sobre semillas: 9,3–14,4 % (con la t de Student, 8,2–16,3 %). La heurística logra un 4,0 % con `depth=2` y un 26,0 % con `depth=4`.
+
+| Semilla | Éxito final (3 últimas evaluaciones) | Fila máxima media | Muere por la cámara | Primer éxito | Éxito del modelo final |
+|---|---:|---:|---:|---:|---:|
+| 100 | 13,3 % | 28,1 | 15,3 % | 150k | 6,0 % |
+| 101 | 15,3 % | 27,1 | 14,7 % | 125k | 14,0 % |
+| 102 | 12,7 % | 29,1 | 11,3 % | 75k | 4,0 % |
+| 103 | 13,3 % | 30,4 | 8,0 % | 50k | 22,0 % |
+| 104 | 6,7 % | 27,2 | 14,7 % | 250k | 14,0 % |
+| **Media** | **12,3 %** | **28,4** | **12,8 %** | – | **12,0 %** |
+
+La tabla por versión usa las semillas 100–102: **13,8 %** en v3.
+
+**Resultado en los 500 mapas** (modelos finales):
+
+| Política | Éxito | Fila máxima media | Muere por la cámara | Llega a la fila 20 | Llega a la fila 40 | Solo acierta PPO / solo `depth=2` |
+|---|---:|---:|---:|---:|---:|---:|
+| Heurística, `depth=2` | 5,0 % | 21,7 | 0,2 % | 48,8 % | 13,8 % | – |
+| Heurística, `depth=4` | 18,8 % | 26,5 | 0,4 % | 56,4 % | 29,6 % | – |
+| `ppo_ent`, semilla 100 | 13,2 % | 30,9 | 13,6 % | 75,0 % | 32,2 % | 61 / 20 |
+| `ppo_ent`, semilla 101 | 17,0 % | 31,2 | 12,4 % | 71,8 % | 38,4 % | 78 / 18 |
+| `ppo_ent`, semilla 102 | 11,6 % | 29,9 | 12,0 % | 73,2 % | 28,2 % | 54 / 21 |
+| `ppo_ent`, semilla 103 | 19,0 % | 32,1 | 12,2 % | 74,4 % | 39,8 % | 90 / 20 |
+| `ppo_ent`, semilla 104 | 16,2 % | 32,1 | 12,8 % | 78,8 % | 36,6 % | 74 / 18 |
+| **`ppo_ent`, media** | **15,4 %** | **31,2** | **12,6 %** | **74,6 %** | **35,0 %** | – |
+
+Ninguna política acaba en timeout. Diferencias de la media, con IC 95 % por bootstrap sobre mapas y semillas:
+
+| Frente a | Éxito (puntos) | Fila máxima media |
+|---|---:|---:|
+| Heurística, `depth=2` | 10,4 (de 6,8 a 14,0) | 9,5 (de 7,9 a 11,0) |
+| Heurística, `depth=4` | −3,4 (de −7,9 a 1,1) | 4,7 (de 2,9 a 6,4) |
+
+Por separado, las cinco semillas superan a `depth=2` (McNemar exacto, p < 0,001 en todas). Frente a `depth=4`, la 100 y la 102 son peores (p = 0,018 y 0,002) y las otras tres no se distinguen.
+
+Frente a la hipótesis:
+
+| Predicción | Resultado | ¿Se cumple? |
+|---|---|---|
+| Éxito oficial en torno al 3 %, entre el 0 y el 10 % | 12,3 % | No: sale mejor |
+| En 500 mapas, en torno al 3 %, entre el 0 y el 10 % | 15,4 % | No: sale mejor |
+| No se distingue de `depth=2` | 10,4 puntos por encima | No |
+| Por debajo de `depth=4` | 3,4 puntos menos, pero el intervalo incluye el 0 | No se puede afirmar |
+| Fila máxima media entre 17 y 25 | 31,2 | No: sale mejor |
+| Despegue antes de los 300k en al menos cuatro semillas | En las cinco, ya en la primera evaluación (25k) | Sí |
+| Muertes por la cámara entre el 5 y el 30 % en cada semilla | Entre el 12,0 y el 13,6 % | Sí |
+| Timeouts por debajo del 1 % | 0,0 % | Sí |
+| Menos de 5 puntos y de 5 filas de diferencia con `ppo` | Faltan las ejecuciones de Alberto | Pendiente |
+
+**Diagnóstico** (exploratorio, sin hipótesis previa). Los cinco modelos de v3 jugando en v2, sin entrenar en v2, en los 200 mapas de ajuste (20.000–20.199):
+
+| Entrenado en | Éxito en v2 | Fila máxima media | Timeout |
+|---|---:|---:|---:|
+| v3, 2M pasos (semillas 100–104) | **15,8 %** | 31,5 | 10,7 % |
+| v1 y después v2, 2M pasos (semillas 0–2) | 7,3 % | 27,8 | 20,8 % |
+| v2, 2M pasos (semillas 0–2) | 1,3 % | 20,5 | 28,5 % |
+| Heurística, `depth=2` / `depth=4` | 3,5 / 16,5 % | 20,3 / 24,9 | 0,0 / 0,0 % |
+
+**Interpretación.**
+- **Añadir la cámara hace que PPO aprenda.** v3 es v2 más una dificultad, y aun así pasa del 0,0 al 12,3 %. No es solo por tener 2M pasos: en v3 ya ganaba alrededor del 10 % al llegar a 1M, cuando en v2 seguía en el 0,0 %.
+- **El fallo de v2 no estaba en el tráfico.** Los modelos de v3 ganan en v2 el 15,8 %, así que v2 se puede jugar con esta observación y esta red. Lo que falla es entrenar en v2, donde quedarse dando vueltas sale gratis. Es la explicación que mejor encaja, aunque la cámara también cambia otras cosas (los episodios son más cortos) y no lo he separado.
+- **Supera al listón oficial y empata en éxito con `depth=4`,** que mira más lejos. Llega más lejos que las dos: la fila 20 en tres de cada cuatro partidas. Donde pierde frente a `depth=4` es en rematar.
+- **El éxito de una sola evaluación es muy ruidoso aquí:** con 50 mapas, los modelos finales van del 4,0 al 22,0 %, y en 500, del 11,6 al 19,0 %. Hay que dar las dos cifras.
+
+**Decisión** (con la regla fijada antes). El intervalo frente a `depth=2` queda entero por encima de 0: **PPO supera al listón oficial en v3.** Frente a `depth=4` lo incluye: no se distinguen en éxito. No se repite ninguna semilla ni se abre otra ronda de ajustes. v2 sigue cerrado en el 0,0 %: entrenar en v3 para jugar en v2 no es el protocolo.
+
+**Para el informe (#14).** La dificultad no crece con cada versión: 47,6 % en v1, 0,0 % en v2 y 12,3 % en v3, siempre con `ppo_ent`. El coste del *speedup* no se puede leer restando v1 y v2, porque en v2 lo que se mide es que el entrenamiento se atasca. Ojo también con los pasos: 1M en v1 y v2, y 2M en v3.
+
 **Pendiente.**
-- Confirmar el reparto con Alberto, y que los dos usen el mismo código de `train.py`.
-- Lanzar las cinco semillas con el commit de esta hipótesis y escribir el resultado.
+- Comparar con `ppo` cuando estén las ejecuciones de Alberto.
+- **Optuna (Alberto).** Le avisé en #12 de que en v3 podía no haber señal a los 500k pasos, y lo corrijo allí mismo. Con `ppo_ent` sí la hay: entre los 400k y los 600k, las cinco semillas ganan de media un 6,1 %. Es poca y con 50 mapas tiene mucho ruido, y con `ppo` no está medido.
+- Trabajo futuro: probar en v2 un pequeño coste por paso, que ataca la misma causa sin cámara.
