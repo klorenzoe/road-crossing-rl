@@ -1026,3 +1026,44 @@ Frente a la hipótesis:
 **Pendiente.**
 - **Acordar con el equipo** si se parte del modelo de v1 (D2), preguntado en #31. Si se acepta, hay que escribir su hipótesis antes de lanzar; la comparación con 2M desde cero ya está hecha. Si no, v2 se cuenta en el informe (#14) con el 0,0 %.
 - Avisar a Alberto de `--init-from` y de los cambios anteriores en `train.py`, y de que v3 también lleva *speedup*.
+
+---
+
+## 2026-12-31 · Hipótesis: v2 partiendo del modelo de v1 (#12, #31, Xabi)
+
+**Objetivo.** Ver si PPO aprende v2 cuando sigue entrenando desde el modelo de v1. Desde cero no lo consigue ni con 1M ni con 2M pasos (dos entradas anteriores).
+
+**Esto es un *curriculum* manual** (diseño, sección 6), y la decisión D2 lo deja fuera de la fase 1. El equipo ha aceptado probarlo (pregunta en #31, respuesta por el grupo). Vale solo para este experimento: v0 y v1 se quedan como están, entrenados desde cero.
+
+**Referencia** (v2, 200 mapas de ajuste, 20.000–20.199, ya medida en las entradas anteriores):
+
+| Política | Éxito | Fila máxima media | Timeout | Llega a la fila 20 | Llega a la fila 40 |
+|---|---:|---:|---:|---:|---:|
+| Modelo de v1 sin entrenar en v2, semilla 0 | 0,0 % | 18,2 | 5,0 % | 43,0 % | 2,5 % |
+| Modelo de v1 sin entrenar en v2, semilla 1 | 0,5 % | 19,0 | 4,0 % | 42,0 % | 5,0 % |
+| Modelo de v1 sin entrenar en v2, semilla 2 | 1,0 % | 21,1 | 5,5 % | 54,5 % | 6,5 % |
+| 2M desde cero en v2, media de las semillas 0–2 | 1,3 % | 20,5 | 28,5 % | 49,7 % | 8,2 % |
+| Heurística, `depth=2` (el listón) | 3,5 % | 20,3 | 0,0 % | 45,5 % | 9,5 % |
+| Heurística, `depth=4` | 16,5 % | 24,9 | 0,0 % | 53,0 % | 26,5 % |
+
+**Qué se va a lanzar.** 1M pasos en v2 con `ppo_ent_ft`, semillas de ajuste 0, 1 y 2. Cada una sigue desde su propio modelo de v1 (`runs_ent/dec/`), así que suma 2M pasos en total, los mismos que el experimento desde cero.
+- **`ent_coef` se queda en 0,01**, donde acabó en v1. No se vuelve a subir, para no deshacer lo aprendido.
+- Las tres a la vez, con un hilo de torch y `--no-subproc`: unos 35 min. Resultados en `runs_ft/`.
+
+`train.py --algo ppo_ent_ft --level v2 --seed N --no-subproc --runs-dir runs_ft --init-from "runs_ent/dec/v1/ppo/seed_{seed}"`
+
+**Hipótesis (escrita antes de lanzar).** En los 200 mapas de ajuste, modelos finales:
+- **Éxito:** en torno al 12 % de media, entre el 4 y el 22 %. Por encima de `depth=2`, de los 2M desde cero y de su propio punto de partida, y sin superar a `depth=4`.
+- **Fila máxima media:** entre 23 y 28, frente a 19,4 de partida.
+- **Timeouts:** por debajo del 15 % en cada semilla. No se vuelve tan prudente como los entrenados desde cero.
+- **Sin recaída:** en `eval.csv`, la fila máxima media no baja de 12 en ninguna evaluación.
+
+Si no gana ni 2 filas de media a su punto de partida, mi explicación está mal: el problema no sería que en v2 cuesta aprender a cruzar desde cero, sino algo del propio v2 (el tiempo de reacción o la cuenta entre riesgo y premio) que este entrenamiento no arregla.
+
+**Cómo se decide** (fijado antes de lanzar). Igual que con los 2M desde cero: éxito del modelo final, determinista, en los mapas 20.000–20.199. `eval.csv` usa los mapas oficiales, así que solo sirve para describir las curvas y para la predicción de la recaída. Una semilla **aprende v2** si llega al **10 %**.
+- **Aprenden las tres:** se mide `ppo_ent_ft` en v2 con las semillas 100–102 y los mapas oficiales, con su propia hipótesis. Partiría de los modelos de v1 de esas semillas. En la tabla va en una fila aparte, marcada como *curriculum* manual de 2M pasos, junto al 0,0 % desde cero, que no se sustituye.
+- **Aprenden dos o menos:** no es fiable y se descarta. v2 se cierra en el 0,0 % y se explica en el informe (#14). No se prueban más variantes: la entrega es el 11 de enero.
+
+Se da también la diferencia con los 2M desde cero, con su IC 95 % por bootstrap sobre mapas y semillas, para saber si la mejora viene del punto de partida. No se cambian el listón, los pasos ni las semillas después de ver los resultados.
+
+**Pendiente.** Lanzar las tres semillas con el commit de esta hipótesis y escribir el resultado.
