@@ -1066,4 +1066,53 @@ Si no gana ni 2 filas de media a su punto de partida, mi explicación está mal:
 
 Se da también la diferencia con los 2M desde cero, con su IC 95 % por bootstrap sobre mapas y semillas, para saber si la mejora viene del punto de partida. No se cambian el listón, los pasos ni las semillas después de ver los resultados.
 
-**Pendiente.** Lanzar las tres semillas con el commit de esta hipótesis y escribir el resultado.
+**Qué se hizo.** Las tres semillas, con el commit de la hipótesis (`846cd40`), a la vez y una sola vez cada una. Tardaron entre 22,0 y 22,4 min. Después, los tres modelos finales en los 200 mapas de ajuste (20.000–20.199), con la política determinista.
+
+**Resultado.** Solo la semilla 2 llega al 10 %. La 1 se queda a tres mapas.
+
+| Política | Éxito | Fila máxima media | Timeout | Llega a la fila 20 | Llega a la fila 40 | Éxito en `eval.csv` (3 últimas) |
+|---|---:|---:|---:|---:|---:|---:|
+| Desde v1, semilla 0 | 2,0 % | 26,2 | 30,5 % | 68,0 % | 20,0 % | 1,3 % |
+| Desde v1, semilla 1 | 8,5 % | 28,2 | 17,5 % | 69,0 % | 27,5 % | 6,0 % |
+| Desde v1, semilla 2 | 11,5 % | 29,1 | 14,5 % | 71,0 % | 27,0 % | 10,0 % |
+| **Desde v1, media** | **7,3 %** | **27,8** | **20,8 %** | **69,3 %** | **24,8 %** | **5,8 %** |
+| 2M desde cero, media | 1,3 % | 20,5 | 28,5 % | 49,7 % | 8,2 % | 0,9 % |
+| Heurística, `depth=2` | 3,5 % | 20,3 | 0,0 % | 45,5 % | 9,5 % | – |
+| Heurística, `depth=4` | 16,5 % | 24,9 | 0,0 % | 53,0 % | 26,5 % | – |
+
+Diferencias de la media, con IC 95 % por bootstrap sobre mapas y semillas:
+
+| Frente a | Éxito (puntos) | Fila máxima media |
+|---|---:|---:|
+| Su modelo de v1, sin entrenar en v2 | 6,8 (de 2,0 a 11,8) | 8,4 (de 6,5 a 10,3) |
+| 2M desde cero | 6,0 (de 0,5 a 11,7) | 7,3 (de 3,0 a 11,3) |
+| Heurística, `depth=2` | 3,8 (de −1,5 a 9,5) | 7,5 (de 4,8 a 10,1) |
+| Heurística, `depth=4` | −9,2 (de −16,5 a −2,0) | 2,9 (de −0,1 a 5,8) |
+
+Frente a la hipótesis:
+
+| Predicción | Resultado | ¿Se cumple? |
+|---|---|---|
+| Éxito en torno al 12 %, entre el 4 y el 22 % | 7,3 % | Sí, en la parte baja |
+| Por encima de los 2M desde cero y de su punto de partida | 6,0 y 6,8 puntos más | Sí |
+| Por encima de `depth=2` | 3,8 puntos más, pero el intervalo incluye el 0 | No se puede afirmar |
+| Sin superar a `depth=4` | 9,2 puntos menos | Sí |
+| Fila máxima media entre 23 y 28 | 27,8 | Sí |
+| Timeouts por debajo del 15 % en cada semilla | 30,5, 17,5 y 14,5 % | No (solo la 2) |
+| Sin recaída: la fila máxima media no baja de 12 en `eval.csv` | El mínimo es 17,1 | Sí |
+
+**Interpretación.**
+- **El punto de partida importa.** Con los mismos 2M pasos en total, empezar por v1 llega 7,3 filas más lejos que entrenar siempre en v2. Es lo que esperaba: en v2 cuesta aprender a cruzar desde cero.
+- **Llega lejos, pero le cuesta rematar.** Alcanza la fila 40 casi tantas veces como `depth=4` (24,8 frente a 26,5 %), y gana menos de la mitad (7,3 frente a 16,5 %).
+- **Se vuelve más prudente, y eso no lo esperaba.** Los timeouts pasan del 4,8 % del modelo de v1 al 20,8 %. Encaja con que en las filas altas avanzar compense poco, pero no está probado.
+- **No es fiable entre semillas:** del 2,0 al 11,5 %.
+- **Seguían mejorando.** En las tres, los últimos 200k pasos son los de más éxito en `eval.csv`. No se alarga: la regla lo descarta y no hay tiempo para otra ronda. Puede ir al informe como trabajo futuro.
+
+**Decisión** (con la regla fijada antes). Aprende una de tres: **se descarta y v2 se cierra en el 0,0 % oficial.** No se prueban más variantes ni se lanzan las semillas 100–102 con `ppo_ent_ft`. El listón no se baja, aunque la semilla 1 se quede cerca.
+
+**Para el informe (#14).** En la tabla por versión va el 0,0 % de `ppo_ent` en v2. Estos resultados se pueden contar aparte, diciendo que son de semillas y mapas de ajuste: explican por qué v2 cuesta tanto.
+
+**Pendiente.**
+- **Decidir con el equipo qué se hace con v3.** Tiene el mismo *speedup* y además la cámara, y #12 comparte esas ejecuciones con Alberto.
+- Contar el resultado en #31.
+- Avisar a Alberto de los cambios en `train.py`.
