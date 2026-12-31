@@ -1240,3 +1240,97 @@ Frente a la hipótesis:
 - Comparar con `ppo` cuando estén las ejecuciones de Alberto.
 - **Optuna (Alberto).** Le avisé en #12 de que en v3 podía no haber señal a los 500k pasos, y lo corrijo allí mismo. Con `ppo_ent` sí la hay: entre los 400k y los 600k, las cinco semillas ganan de media un 6,1 %. Es poca y con 50 mapas tiene mucho ruido, y con `ppo` no está medido.
 - Trabajo futuro: probar en v2 un pequeño coste por paso, que ataca la misma causa sin cámara.
+
+---
+
+## 2026-12-31 · Hipótesis: `ppo_ent` en v0, tres semillas (#12, Xabi)
+
+**Objetivo.** Tener v0–v3 medidos con la misma configuración. Hasta ahora v0 solo está con `ppo`, y v1, v2 y v3 van con `ppo_ent`, así que la fila de v0 no se podía comparar con las demás. El 30 de diciembre decidimos no repetir v0 y usar v1 de puente. Lo cambiamos: es una ejecución corta y quita esa salvedad de la tabla del informe.
+
+**Hipótesis (escrita antes de lanzar).** `ppo_ent.yaml` sin cambios (`ent_coef` de 0,1 a 0,01 en los primeros 500k pasos), semillas 100–102, 1M pasos, evaluación cada 25k en los mapas 10.000–10.049:
+- **Éxito final** (media de las 3 últimas evaluaciones): en torno al 59 %, entre el 50 y el 70 %. Con `ppo` es el 59,3 %.
+- **En 500 mapas** (30.000–30.499): en torno al 66 %, entre el 60 y el 72 %. Por encima de `depth=2` (55,0 %) y a menos de 5 puntos de `ppo` (67,3 %), sin que se distingan.
+- **Fila máxima media en 500 mapas:** entre 39 y 43 (`ppo`: 41,1; `depth=2`: 37,6).
+- **Despegue** (fila máxima media de 5 o más, sin volver a bajar): antes de los 250k pasos en las tres. Con `ppo` fue a los 100k, 250k y 125k.
+- **A mitad de camino irá por detrás:** entre 225k y 400k pasos, menos éxito que `ppo` (33 % de media), porque la entropía alta retrasa el afinado. Al final se igualan.
+- **Timeouts** por debajo del 10 % al final.
+- **Por qué:** `ppo_ent` arregla el atasco de quedarse quieto, y en v0 las tres semillas de `ppo` ya salían solas. Hay poco que ganar. Desde los 500k pasos las dos configuraciones son idénticas.
+- **Tiempo:** entre 25 y 40 min, con las tres a la vez.
+
+**Qué la desmentiría.** Una diferencia de 5 puntos o más con `ppo` en los 500 mapas, en cualquier sentido, con el intervalo entero a un lado del 0. O que alguna semilla no despegue.
+
+**Qué haremos según el resultado** (decidido antes de verlo):
+- La fila de v0 en la tabla por versión pasa a ser la de `ppo_ent`, **salga mejor o peor que con `ppo`**. La de `ppo` se queda al lado, como referencia.
+- Se dirá que gana o pierde frente a `ppo` o a `depth=2` solo si el IC 95 % de la diferencia en 500 mapas queda entero a un lado del 0. Si lo incluye, no se distinguen.
+- No se repite ninguna semilla ni se ajusta nada más para #12.
+
+**Qué se hizo.**
+- Las tres semillas a la vez, con el commit `60096a1`, sin cambios locales y una sola vez cada una. Tardaron unos 30 min.
+- La hipótesis se guardó en un archivo aparte antes de lanzar (17:37:16; el primer entrenamiento arrancó a las 17:37:23) y se ha pasado aquí sin cambios al terminar. Editar este diario durante el entrenamiento habría marcado las ejecuciones como `-dirty`.
+- `make eval` sobre los tres modelos finales.
+- Los modelos de `ppo_ent` y `ppo` y las dos heurísticas, en los 500 mapas (30.000–30.499) con la política determinista. `ppo` y `depth=2` dan lo mismo que el 30 de diciembre.
+
+**Resultado oficial** (50 mapas, 10.000–10.049). **66,2 % de éxito final**, IC 95 % por bootstrap sobre semillas: 63,3–68,7 % (con la t de Student, 59,5–72,9 %). `ppo` logra un 59,3 % y `depth=2`, un 54,0 %.
+
+| Semilla | Éxito final (3 últimas evaluaciones) | Fila máxima media | Timeout | Despegue | Primera evaluación con ≥ 50 % | Éxito del modelo final |
+|---|---:|---:|---:|---:|---:|---:|
+| 100 | 63,3 % | 40,5 | 2,0 % | 50k | 175k | 72,0 % |
+| 101 | 68,7 % | 40,5 | 4,0 % | 100k | 275k | 72,0 % |
+| 102 | 66,7 % | 40,4 | 5,3 % | 75k | 275k | 66,0 % |
+| **Media** | **66,2 %** | **40,5** | **3,8 %** | – | – | **70,0 %** |
+
+**Resultado en los 500 mapas** (modelos finales):
+
+| Política | Éxito | Fila máxima media | Timeout | Éxito más lento | Solo acierta PPO / solo `depth=2` |
+|---|---:|---:|---:|---:|---:|
+| Heurística, `depth=2` | 55,0 % | 37,6 | 0,0 % | 186 pasos | – |
+| Heurística, `depth=4` | 55,4 % | 37,7 | 0,0 % | 186 pasos | – |
+| `ppo`, media de 100–102 | 67,3 % | 41,1 | 2,2 % | 292 pasos | – |
+| `ppo_ent`, semilla 100 | 64,2 % | 40,0 | 2,2 % | 243 pasos | 141 / 95 |
+| `ppo_ent`, semilla 101 | 76,0 % | 44,0 | 1,6 % | 288 pasos | 172 / 67 |
+| `ppo_ent`, semilla 102 | 70,6 % | 42,4 | 2,2 % | 290 pasos | 154 / 76 |
+| **`ppo_ent`, media** | **70,3 %** | **42,1** | **2,0 %** | – | – |
+
+Diferencias de `ppo_ent`, con IC 95 % por bootstrap sobre mapas y semillas:
+
+| Frente a | Éxito (puntos) | Fila máxima media |
+|---|---:|---:|
+| `ppo` | 3,0 (de −4,1 a 9,6) | 1,0 (de −1,3 a 3,2) |
+| Heurística, `depth=2` | 15,3 (de 7,6 a 22,9) | 4,5 (de 1,9 a 7,0) |
+| Heurística, `depth=4` | 14,9 (de 7,2 a 22,5) | 4,4 (de 1,8 a 6,9) |
+
+Por separado, las tres semillas superan a `depth=2` (McNemar exacto, p = 0,003 en la 100 y p < 0,001 en las otras dos).
+
+Frente a la hipótesis:
+
+| Predicción | Resultado | ¿Se cumple? |
+|---|---|---|
+| Éxito oficial en torno al 59 %, entre el 50 y el 70 % | 66,2 % | Dentro del rango, por encima del valor central |
+| En 500 mapas, en torno al 66 %, entre el 60 y el 72 % | 70,3 % | Dentro del rango, por encima del valor central |
+| Por encima de `depth=2` | 15,3 puntos más | Sí |
+| A menos de 5 puntos de `ppo`, sin distinguirse | 3,0 puntos más, y el intervalo incluye el 0 | Sí |
+| Fila máxima media entre 39 y 43 | 42,1 | Sí |
+| Despegue antes de los 250k en las tres | 50k, 100k y 75k | Sí |
+| Entre 225k y 400k, menos éxito que `ppo` | 50,1 % frente a 33,2 % | No: va por delante |
+| Timeouts por debajo del 10 % al final | 3,8 % | Sí |
+| Entre 25 y 40 min | 30 min | Sí |
+
+**Interpretación.**
+- **En v0, `ppo_ent` y `ppo` no se distinguen al final.** La cifra oficial sale 6,9 puntos mejor, pero en 500 mapas la diferencia baja a 3,0 y puede ser azar.
+- **Me equivoqué con el camino.** Creía que la entropía alta retrasaría el aprendizaje, y en estas semillas va por delante desde el principio: 15,9 % de éxito frente a 2,6 % en los primeros 200k pasos. Explorar más ayuda a salir antes de quedarse quieto también donde `ppo` ya salía solo. Son tres semillas por configuración: es una lectura de las curvas, no un contraste.
+- **Aquí las semillas sí se diferencian:** del 64,2 al 76,0 % en 500 mapas, cuando las de `ppo` iban del 67,2 al 67,4 %. Por eso el intervalo es ancho.
+
+**Decisión** (con la regla fijada antes). La fila de v0 en la tabla por versión pasa a ser la de `ppo_ent`, y la de `ppo` se queda como referencia. No se repite ninguna semilla.
+
+**Para el informe (#14).** Ya hay una serie con la misma configuración. Éxito final con `ppo_ent`:
+
+| Versión | Pasos | Semillas 100–102 | Semillas 100–104 |
+|---|---:|---:|---:|
+| v0 | 1M | 66,2 % | – |
+| v1 | 1M | 45,8 % | 47,6 % |
+| v2 | 1M | 0,0 % | – |
+| v3 | 2M | 13,8 % | 12,3 % |
+
+Sustituye a la decisión del 30 de diciembre de no repetir v0, y v0 y v1 ya se pueden comparar entre sí. Siguen en pie los avisos sobre v2 (lo que se mide es que el entrenamiento se atasca) y sobre los 2M pasos de v3.
+
+**Pendiente.** Sigue faltando `ppo` en v3 (Alberto).
