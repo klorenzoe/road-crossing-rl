@@ -100,7 +100,7 @@ def test_seed_ranges_do_not_overlap():
     assert len(EVAL_MAP_SEEDS) == 50 and EVAL_MAP_SEEDS[0] == 10_000
 
 
-@pytest.mark.parametrize("name", ["ppo", "maskable_ppo", "dqn"])
+@pytest.mark.parametrize("name", ["ppo", "ppo_ent", "ppo_ent_ft", "maskable_ppo", "dqn"])
 def test_algo_configs_load_and_are_consistent(name):
     cfg = AlgoConfig.load(name)
     assert cfg.name == name
@@ -214,6 +214,116 @@ def test_train_maskable_ppo_and_eval_run(tmp_path, fake_level):
     result = evaluate_run(out, n_maps=3)
     assert 0.0 <= result["success_rate"] <= 1.0
     assert (out / "eval_final.json").exists()
+
+
+def test_ent_schedule_is_linear_then_constant():
+    sched = evaluation.EntCoefSchedule(start=0.1, final=0.01, decay_steps=500_000)
+    assert sched.value(0) == pytest.approx(0.1)
+    assert sched.value(250_000) == pytest.approx(0.055)
+    assert sched.value(500_000) == sched.value(1_000_000) == 0.01
+
+
+def test_train_applies_ent_schedule_on_every_update(tmp_path, monkeypatch):
+    from stable_baselines3 import PPO
+
+    used = []
+    original = PPO.train
+
+    def spy(self):
+        used.append((self.num_timesteps, self.ent_coef))
+        original(self)
+
+    monkeypatch.setattr(PPO, "train", spy)
+    out = train_mod.train(
+        "ppo", "cartpole", seed=0, steps=2048, n_envs=2, eval_every=2048, eval_maps=1,
+        overrides={"ent_coef": 0.1}, ent_final=0.01, ent_decay_steps=1024,
+        runs_root=tmp_path, subproc=False, verbose=0,
+    )
+    assert [step for step, _ in used] == [512, 1024, 1536, 2048]
+    assert [ent for _, ent in used] == pytest.approx([0.055, 0.01, 0.01, 0.01])
+    config = json.loads((out / "config.json").read_text())
+    assert config["ent_schedule"] == {"start": 0.1, "final": 0.01, "decay_steps": 1024}
+
+
+def test_ppo_ent_is_ppo_with_ent_schedule():
+    ppo, ent = AlgoConfig.load("ppo"), AlgoConfig.load("ppo_ent")
+    assert ent.hyperparams == {**ppo.hyperparams, "ent_coef": 0.1}
+    assert (ent.algo, ent.n_envs, ent.policy) == (ppo.algo, ppo.n_envs, ppo.policy)
+    expected = {"start": 0.1, "final": 0.01, "decay_steps": 500_000}
+    assert train_mod.ent_schedule_config(ent, None, None) == expected
+    assert train_mod.ent_schedule_config(ent.with_overrides({"n_epochs": 5}), None, None) == expected
+    assert train_mod.ent_schedule_config(ent, 0.02, 1000) == {"start": 0.1, "final": 0.02, "decay_steps": 1000}
+
+
+def test_ent_schedule_rejects_bad_options():
+    ppo = AlgoConfig.load("ppo")
+    assert train_mod.ent_schedule_config(ppo, None, None) is None
+    with pytest.raises(ValueError, match="juntos"):
+        train_mod.ent_schedule_config(ppo, 0.01, None)
+    with pytest.raises(ValueError, match="PPO"):
+        train_mod.ent_schedule_config(AlgoConfig.load("dqn"), 0.01, 1000)
+    with pytest.raises(ValueError, match="positivo"):
+        train_mod.ent_schedule_config(ppo, 0.01, 0)
+
+
+def short_run(root, algo="ppo", seed=0, **kwargs):
+    return train_mod.train(
+        algo, "cartpole", seed=seed, steps=1024, n_envs=2, eval_every=1024, eval_maps=1,
+        runs_root=root, subproc=False, verbose=0, **kwargs,
+    )
+
+
+def test_init_from_starts_with_the_weights_of_the_other_run(tmp_path, monkeypatch):
+    from stable_baselines3 import PPO
+
+    base = short_run(tmp_path / "base", seed=7)
+    start = {}
+    original = PPO.learn
+
+    def spy(self, *args, **kwargs):
+        start.update(params=self.get_parameters(), ent_coef=self.ent_coef, steps=self.num_timesteps)
+        start["params"]["policy"] = {k: v.clone() for k, v in start["params"]["policy"].items()}
+        start["adam_steps"] = float(next(iter(start["params"]["policy.optimizer"]["state"].values()))["step"])
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(PPO, "learn", spy)
+    out = short_run(
+        tmp_path / "ft", seed=7, overrides={"ent_coef": 0.02},
+        init_from=str(tmp_path / "base" / "cartpole" / "ppo" / "seed_{seed}"),
+    )
+    saved = PPO.load(base / "model.zip", device="cpu").get_parameters()
+    assert all((start["params"]["policy"][k] == v).all() for k, v in saved["policy"].items())
+    assert start["adam_steps"] == float(next(iter(saved["policy.optimizer"]["state"].values()))["step"]) > 0
+    assert start["ent_coef"] == 0.02 and start["steps"] == 0  # hiperparámetros y cuenta, los de esta ejecución
+
+    meta = json.loads((out / "meta.json").read_text())
+    config = json.loads((out / "config.json").read_text())
+    assert meta["total_steps"] == 1024
+    assert config["init_from"] == meta["init_from"]
+    assert config["init_from"]["run"] == base.as_posix() and config["init_from"]["total_steps"] == 1024
+    assert json.loads((base / "config.json").read_text())["init_from"] is None
+
+
+def test_init_from_is_checked_before_touching_the_output(tmp_path, fake_level):
+    base = short_run(tmp_path)
+    with pytest.raises(ValueError, match="misma carpeta"):
+        short_run(tmp_path, init_from=str(base), overwrite=True)
+    with pytest.raises(FileNotFoundError, match="falta model.zip"):
+        short_run(tmp_path, init_from=str(tmp_path / "no_existe"), overwrite=True)
+    with pytest.raises(ValueError, match="algo es 'ppo'"):
+        short_run(tmp_path, algo="dqn", init_from=str(base))
+    with pytest.raises(ValueError, match="obs_version es 'gym:CartPole-v1'"):
+        train_mod.train("ppo", fake_level, seed=0, steps=512, init_from=str(base),
+                        runs_root=tmp_path, subproc=False, verbose=0)
+    assert (base / "model.zip").exists()
+    assert [p.name for p in tmp_path.iterdir()] == ["cartpole"]
+
+
+def test_ppo_ent_ft_is_ppo_starting_from_v1():
+    ppo, ft = AlgoConfig.load("ppo"), AlgoConfig.load("ppo_ent_ft")
+    assert ft.hyperparams == ppo.hyperparams  # ent_coef 0,01, donde acaba el calendario de ppo_ent
+    assert (ft.algo, ft.n_envs, ft.policy, ft.ent_schedule) == (ppo.algo, ppo.n_envs, ppo.policy, None)
+    assert ft.with_overrides({"n_epochs": 5}).init_from == ft.init_from == "runs/v1/ppo_ent/seed_{seed}"
 
 
 def test_train_subproc_vec_env(tmp_path):
