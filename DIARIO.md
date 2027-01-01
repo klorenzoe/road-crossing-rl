@@ -1334,3 +1334,56 @@ Frente a la hipótesis:
 Sustituye a la decisión del 30 de diciembre de no repetir v0, y v0 y v1 ya se pueden comparar entre sí. Siguen en pie los avisos sobre v2 (lo que se mide es que el entrenamiento se atasca) y sobre los 2M pasos de v3.
 
 **Pendiente.** Sigue faltando `ppo` en v3 (Alberto).
+
+---
+
+## 2027-01-01 · Hipótesis: recompensa escasa frente a progreso en v1 (#13, Xabi)
+
+**Objetivo.** Medir cuánto depende PPO de la recompensa de progreso (+0,1 por fila nueva). Se compara v1 con `v1_sparse`, que solo paga +1 al llegar a la meta y −1 al morir. Todo lo demás es idéntico (lo comprueba `tests/env/test_rewards.py`).
+
+**Por qué con dos configuraciones.** #13 pedía solo `ppo`. Pero con `ppo` el brazo de progreso ya está casi en el 0 %, así que apenas hay margen para que la escasa salga peor. Se añade `ppo_ent`, que aprende v1 de forma fiable. `ppo` se mantiene porque es el diseño original.
+
+| Éxito final en v1, semillas 100–104 | Progreso (`v1`) | Escasa (`v1_sparse`) |
+|---|---:|---:|
+| `ppo_ent` (comparación **principal**) | 47,6 % | por lanzar |
+| `ppo` (comparación secundaria) | 8,3 % | por lanzar |
+
+Cuál es la principal se fija ahora, para no elegir después la que quede mejor. Siempre se compara dentro de la misma configuración: así solo cambia la recompensa.
+
+**Referencia, medida antes de lanzar.** Los brazos de progreso son los de #12 y no se repiten. En los 500 mapas (30.000–30.499) dan lo mismo que entonces:
+
+| Brazo de progreso | Éxito final | IQM | Éxito en 500 mapas | Fila máxima media (500) | Timeout (500) | AUC | Semillas que llegan al 50 % |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `ppo_ent` | 47,6 % | 48,7 % | 49,8 % | 36,3 | 5,8 % | 22,0 % | 4 de 5 (750k–975k) |
+| `ppo` | 8,3 % | 0,0 % | 8,2 % | 14,8 | 39,2 % | 3,6 % | 1 de 5 (950k) |
+
+La AUC es la media de la tasa de éxito en las 40 evaluaciones de `eval.csv`. «Llegar al 50 %» es la primera evaluación con un 50 % de éxito o más.
+
+**Qué se va a lanzar.** `v1_sparse` con `ppo_ent.yaml` y con `ppo.yaml`, sin cambios, semillas 100–104, 1M pasos y evaluación cada 25k en los mapas 10.000–10.049. Son diez ejecuciones, hasta tres a la vez y con un hilo de torch: entre 2,5 y 3 h. Primero las cinco de `ppo_ent`, por si hubiera que parar a mitad. Resultados en `runs/v1_sparse/<algo>/seed_<n>/`.
+
+`train.py --algo <ppo_ent|ppo> --level v1_sparse --seed N --no-subproc`
+
+`ppo` en v1 se entrenó con subprocesos y aquí no. No influye: en 4.096 pasos de v1 con la semilla 0, los pesos salen idénticos de las dos formas.
+
+**Hipótesis (escrita antes de lanzar).**
+- **Éxito con recompensa escasa:** en torno al 0 % en las dos configuraciones, y por debajo del 5 % en cada una de las diez semillas, tanto en la cifra oficial como en los 500 mapas. La meta está a 50 filas y nada premia acercarse, así que PPO casi nunca llegará a ver el +1. Lo único que verá es el −1.
+- **Qué aprenderá:** a no morir. Más del 80 % de timeouts y una fila máxima media por debajo de 5 en los 500 mapas, con las dos configuraciones.
+- **Comparación principal (`ppo_ent`):** la de progreso gana por unos 50 puntos en los 500 mapas, entre 40 y 56, con el intervalo entero por encima de 0. También por más de 30 filas.
+- **Comparación secundaria (`ppo`):** unos 8 puntos de diferencia en éxito, con un intervalo que toca el 0, porque casi todo lo aporta la semilla 103. En fila máxima sí se distinguirán, por unas 10 filas.
+- **Explorar más no sustituye a la recompensa de progreso:** con la escasa, `ppo_ent` y `ppo` se quedan a menos de 5 puntos de éxito.
+- **Velocidad:** ninguna semilla con recompensa escasa llega al 50 % en 1M pasos, y su AUC queda por debajo del 1 %.
+
+**Qué la desmentiría.** Que alguna semilla con recompensa escasa pase del 10 % en los 500 mapas, o que el intervalo de la comparación principal incluya el 0.
+
+**Cómo se decide** (fijado antes de ver los resultados).
+- La cifra del informe es la oficial (media de las 3 últimas evaluaciones), con IC 95 % por bootstrap e IQM (`analysis/stats.py`). Se enseñan las cinco semillas de cada brazo.
+- Para decidir se usa la diferencia de éxito «progreso − escasa» en los 500 mapas, con IC 95 % por bootstrap sobre mapas y semillas. Los mapas se sortean iguales para los dos brazos, y las semillas, por separado en cada uno. Lo mismo con la fila máxima.
+- **Intervalo entero por encima de 0:** la recompensa de progreso ayuda. **Si incluye el 0:** no se distinguen. **Entero por debajo:** perjudica.
+- Nunca se compara por retorno: con éxito, un episodio vale 6 con la de progreso y 1 con la escasa.
+- Si la escasa se queda en el 0 %, se dirá «no aprende en 1M pasos», no que no pueda aprender.
+- No se repite ninguna semilla, no se cambia la configuración después y no se alargan los pasos para #13.
+
+**Pendiente.**
+- Hacer commit de esta hipótesis y lanzar las diez ejecuciones con el árbol limpio, para que no queden marcadas como `-dirty`.
+- `make eval` sobre los diez modelos, los 500 mapas, y escribir aquí el resultado.
+- Contar al equipo que la ablación lleva también `ppo_ent`.
