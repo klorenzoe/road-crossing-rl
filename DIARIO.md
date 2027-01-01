@@ -1383,7 +1383,82 @@ La AUC es la media de la tasa de éxito en las 40 evaluaciones de `eval.csv`. «
 - Si la escasa se queda en el 0 %, se dirá «no aprende en 1M pasos», no que no pueda aprender.
 - No se repite ninguna semilla, no se cambia la configuración después y no se alargan los pasos para #13.
 
-**Pendiente.**
-- Hacer commit de esta hipótesis y lanzar las diez ejecuciones con el árbol limpio, para que no queden marcadas como `-dirty`.
-- `make eval` sobre los diez modelos, los 500 mapas, y escribir aquí el resultado.
-- Contar al equipo que la ablación lleva también `ppo_ent`.
+**Qué se hizo.**
+- Las diez ejecuciones, tres a la vez y una sola vez cada una, con el commit `402ecba` y sin cambios locales. Empezaron el 1 de enero a las 22:03 y acabaron el 2 a las 00:13: 2 h y 10 min.
+- `make eval` sobre los diez modelos finales.
+- Los diez modelos en los 500 mapas (30.000–30.499) con la política determinista. Los brazos de progreso no se han vuelto a medir: se usan, mapa a mapa, los resultados de la tabla de referencia.
+- `make test`: 224 tests, todos bien.
+
+**Resultado oficial** (50 mapas, 10.000–10.049). **0,0 % de éxito final con recompensa escasa, en las diez ejecuciones.** Ninguna gana una sola partida en sus 40 evaluaciones. Con las cinco semillas de cada brazo en 0, el IC por bootstrap no dice nada (0,0–0,0 %).
+
+| Brazo | Éxito final | IC 95 % | IQM | AUC | Semillas que llegan al 50 % |
+|---|---:|---:|---:|---:|---:|
+| `ppo_ent`, progreso | 47,6 % | 43,5–50,5 % | 48,7 % | 22,0 % | 4 de 5 |
+| `ppo_ent`, escasa | **0,0 %** | – | 0,0 % | 0,0 % | 0 de 5 |
+| `ppo`, progreso | 8,3 % | 0,0–24,8 % | 0,0 % | 3,6 % | 1 de 5 |
+| `ppo`, escasa | **0,0 %** | – | 0,0 % | 0,0 % | 0 de 5 |
+
+Por semilla, éxito final con progreso y con escasa. Las dos últimas columnas son las 3 últimas evaluaciones con la escasa:
+
+| Configuración | Semilla | Progreso | Escasa | Fila máxima media (escasa) | Timeout (escasa) |
+|---|---|---:|---:|---:|---:|
+| `ppo_ent` | 100 | 40,0 % | 0,0 % | 0,5 | 98,0 % |
+| `ppo_ent` | 101 | 49,3 % | 0,0 % | 0,3 | 99,3 % |
+| `ppo_ent` | 102 | 48,0 % | 0,0 % | 0,9 | 97,3 % |
+| `ppo_ent` | 103 | 48,7 % | 0,0 % | 0,4 | 98,7 % |
+| `ppo_ent` | 104 | 52,0 % | 0,0 % | 0,6 | 98,0 % |
+| `ppo` | 100 | 0,0 % | 0,0 % | 0,2 | 100,0 % |
+| `ppo` | 101 | 0,0 % | 0,0 % | 0,4 | 99,3 % |
+| `ppo` | 102 | 0,0 % | 0,0 % | 0,0 | 100,0 % |
+| `ppo` | 103 | 41,3 % | 0,0 % | 0,4 | 98,7 % |
+| `ppo` | 104 | 0,0 % | 0,0 % | 0,0 | 100,0 % |
+
+**Resultado en los 500 mapas** (modelos finales, media de las cinco semillas):
+
+| Brazo | Éxito | Fila máxima media | Fila más alta | Timeout |
+|---|---:|---:|---:|---:|
+| `ppo_ent`, progreso | 49,8 % | 36,3 | 50 | 5,8 % |
+| `ppo_ent`, escasa | 0,0 % | 0,5 | 6 | 98,8 % |
+| `ppo`, progreso | 8,2 % | 14,8 | 50 | 39,2 % |
+| `ppo`, escasa | 0,0 % | 0,2 | 3 | 99,7 % |
+
+Con la escasa no se gana ninguna de las 5.000 partidas.
+
+Diferencias «progreso − escasa», con IC 95 % por bootstrap sobre mapas y semillas:
+
+| Comparación | Éxito (puntos) | Fila máxima media | Según la regla |
+|---|---:|---:|---|
+| `ppo_ent` (**principal**) | 49,8 (de 44,3 a 54,8) | 35,8 (de 34,0 a 37,4) | La de progreso ayuda |
+| `ppo` (secundaria) | 8,2 (de 0,0 a 24,8) | 14,6 (de 8,6 a 24,0) | En éxito no se distinguen; en fila máxima, la de progreso ayuda |
+
+Con la escasa, `ppo_ent` y `ppo` empatan a 0 en éxito. En fila máxima se llevan 0,4 (de 0,1 a 0,6): ninguna de las dos avanza.
+
+Frente a la hipótesis:
+
+| Predicción | Resultado | ¿Se cumple? |
+|---|---|---|
+| Éxito con la escasa en torno al 0 %, por debajo del 5 % en las diez semillas | 0,0 % en las diez, en los 50 y en los 500 mapas | Sí |
+| Más del 80 % de timeouts en los 500 mapas | 98,8 % (`ppo_ent`) y 99,7 % (`ppo`) | Sí |
+| Fila máxima media por debajo de 5 en los 500 mapas | 0,5 y 0,2 | Sí |
+| `ppo_ent`: la de progreso gana por unos 50 puntos, entre 40 y 56, con el intervalo por encima de 0 | 49,8 (de 44,3 a 54,8) | Sí |
+| `ppo_ent`: más de 30 filas de diferencia | 35,8 | Sí |
+| `ppo`: unos 8 puntos, con un intervalo que toca el 0 | 8,2 (de 0,0 a 24,8) | Sí |
+| `ppo`: se distinguen por unas 10 filas | Se distinguen, por 14,6 | A medias: me quedé corto |
+| Con la escasa, `ppo_ent` y `ppo` a menos de 5 puntos | 0,0 | Sí |
+| Ninguna semilla llega al 50 % y la AUC queda por debajo del 1 % | Ninguna, y 0,0 % | Sí |
+| Entre 2,5 y 3 h | 2 h y 10 min | No: tardó menos |
+
+**Interpretación.**
+- **Sin la recompensa de progreso, PPO no aprende a cruzar en 1M pasos.** Con `ppo_ent` se pasa de ganar la mitad de las partidas a no ganar ninguna, y solo cambia la recompensa.
+- **Aprende a no morir, no a avanzar.** Al principio del entrenamiento los episodios duran unos 50 pasos y el retorno medio ronda −0,95: casi siempre muere. Al final duran entre 280 y 300 y el retorno queda entre −0,12 y 0. Quedarse cerca de la salida vale 0 y cruzar mal vale −1.
+- **No hay señales de que llegara a ver el +1.** El retorno medio de entrenamiento no pasa de 0 en ninguna ejecución. Es compatible con no haber llegado nunca a la meta, pero no lo demuestra: las llegadas durante el entrenamiento no se registran aparte.
+- **Explorar más no lo arregla.** `ppo_ent` saca a v1 del atasco cuando hay recompensa de progreso. Sin ella se queda igual de quieto que `ppo`.
+- **Con `ppo` el éxito no permite concluir nada**, como se preveía: cuatro de sus cinco semillas ya estaban casi en 0 con la de progreso, así que no podían empeorar. Por eso la comparación principal es la de `ppo_ent`.
+
+**Límites.**
+- Vale para v1, 1M pasos y estas dos configuraciones. Con más pasos u otro algoritmo podría aprender: aquí no se ha probado.
+- Un 0 de 500 no es un 0 exacto: para cada modelo, el IC 95 % exacto sobre mapas llega hasta el 0,7 %.
+
+**Decisión** (con la regla fijada antes). Se mantiene la recompensa de progreso. En el informe, la cifra de la ablación es la de `ppo_ent` (47,6 frente a 0,0 %), con la de `ppo` (8,3 frente a 0,0 %) al lado. No se repite ninguna semilla ni se alargan los pasos.
+
+**Pendiente.** Contar al equipo que la ablación lleva también `ppo_ent`.
